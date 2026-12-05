@@ -37,6 +37,11 @@ for q in qs:
         datetime.date.fromisoformat(q["setDate"])
     except Exception:
         errors.append(f"{qid}: setDate 格式错误")
+    d = q.get("difficulty")
+    if d is None:
+        errors.append(f"{qid}: 缺少 difficulty")
+    elif not isinstance(d, (int, float)) or not (1.0 <= d <= 2.0):
+        errors.append(f"{qid}: difficulty 非法 ({d})，应在 1.0–2.0")
 
 # 3. 每套 10 题 + 日期连续（日期缺口正是这次轮换错位的根因）
 sets = collections.defaultdict(list)
