@@ -1,0 +1,55 @@
+# Build unsigned IPA (no signing, no team, no provisioning).
+# The IPA is re-signed with a free Apple ID in SideStore / AltStore.
+name: Build unsigned IPA
+
+# NOTE (2026-12-05, at the user's request): the push trigger is paused so
+# that pushing code does not build an IPA yet. Trigger a build manually from
+# the Actions tab (workflow_dispatch), or re-add the push trigger below.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          # 固定版本，路徑以 runner 映象實際安裝的為準，避免映象升級後構建行為變化
+          sudo xcode-select -s /Applications/Xcode_26.0.app
+          xcodebuild -version
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project JLPTN2Practice.xcodeproj \
+            -scheme JLPTN2Practice \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/JLPTN2Practice.app"
+          test -d "$APP_PATH"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r JLPTN2Practice-unsigned.ipa Payload
+          ls -lh JLPTN2Practice-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jlpt-n2-practice-unsigned-ipa
+          path: JLPTN2Practice-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
