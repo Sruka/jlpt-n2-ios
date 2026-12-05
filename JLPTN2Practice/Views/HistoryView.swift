@@ -8,9 +8,11 @@ struct HistoryDetailView: View {
     let set: DailySet
 
     @Query private var allAnswers: [AnswerRecord]
+    @Query private var allMarks: [MarkRecord]
 
     private var answersByID: [String: AnswerRecord] {
-        Dictionary(uniqueKeysWithValues: allAnswers.map { ($0.questionID, $0) })
+        Dictionary(allAnswers.map { ($0.questionID, $0) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private var answeredCount: Int {
@@ -28,6 +30,7 @@ struct HistoryDetailView: View {
                             index: offset + 1,
                             total: set.questions.count,
                             answer: answer,
+                            allMarks: allMarks,
                             interactive: false)
                         if answer == nil {
                             Text("未作答")
