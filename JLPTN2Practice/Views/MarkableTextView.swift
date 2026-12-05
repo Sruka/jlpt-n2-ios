@@ -124,24 +124,25 @@ final class MarkableTextViewInternal: UITextView {
     private var currentText = ""
     private var currentFont: UIFont = .questionPassage
     private var lastSignature = ""
-    private var traitChangeHandler: UITraitChangeHandler?
 
     private var toolbarView: UIView?
     private var toolbarStack: UIStackView?
 
     override init(frame: CGRect, textContainer: NSTextContainer?) {
         super.init(frame: frame, textContainer: textContainer)
-        // 字号 / 深浅色变化时强制重建属性文本（替代已弃用的 traitCollectionDidChange）。
-        traitChangeHandler = registerForTraitChanges(
-            [UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]
-        ) { [weak self] _, _ in
-            self?.lastSignature = ""
-            self?.applyCurrentAttributes()
-        }
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+    }
+
+    // 字号 / 深浅色变化时强制重建属性文本。
+    // 注：traitCollectionDidChange 在 iOS 17+ 已弃用（仅警告），registerForTraitChanges
+    // 的 UITraitChangeHandler 类型在本工程的 SDK 下无法解析，故保留旧方法。
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        lastSignature = ""
+        applyCurrentAttributes()
     }
 
     // 屏蔽系统复制 / 粘贴 / 查找等菜单（返回 false → 菜单无可用项，不弹出）。
