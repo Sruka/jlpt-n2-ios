@@ -22,13 +22,13 @@ struct PracticeView: View {
     }
 
     private var answeredCount: Int {
-        set.questions.filter { answersByID[$0.id] != nil }.count
+        return set.questions.filter { answersByID[$0.id] != nil }.count
     }
 
     private var allAnswered: Bool { answeredCount == set.questions.count }
 
     private var firstUnansweredIndex: Int {
-        set.questions.firstIndex { answersByID[$0.id] == nil } ?? 0
+        return set.questions.firstIndex { answersByID[$0.id] == nil } ?? 0
     }
 
     var body: some View {
