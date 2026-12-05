@@ -88,6 +88,8 @@ extension UIColor {
 
 extension TextMark {
     /// 把新标记并入已有列表：同种重叠（含相邻）合并成一段；不同种保留叠加。
+    /// 合并后范围若超出新选区，选中文本不再对应整个范围，文本锚点置空，
+    /// 该标记退回按偏移渲染（否则渲染时会按旧文本搜到较小的范围，只显示一部分）。
     static func merging(_ newMark: TextMark, into marks: [TextMark]) -> [TextMark] {
         var merged = newMark
         var kept: [TextMark] = []
@@ -97,7 +99,11 @@ extension TextMark {
                 merged = TextMark(
                     start: min(mark.start, merged.start),
                     end: max(mark.end, merged.end),
-                    kind: merged.kind)
+                    kind: merged.kind,
+                    selectedText: merged.selectedText)
+                if merged.start < newMark.start || merged.end > newMark.end {
+                    merged.selectedText = nil
+                }
             } else {
                 kept.append(mark)
             }
@@ -118,23 +124,29 @@ final class MarkableTextViewInternal: UITextView {
     private var currentText = ""
     private var currentFont: UIFont = .questionPassage
     private var lastSignature = ""
+    private var traitChangeHandler: UITraitChangeHandler?
 
     private var toolbarView: UIView?
     private var toolbarStack: UIStackView?
 
+    override init(frame: CGRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+        // 字号 / 深浅色变化时强制重建属性文本（替代已弃用的 traitCollectionDidChange）。
+        traitChangeHandler = registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]
+        ) { [weak self] _, _ in
+            self?.lastSignature = ""
+            self?.applyCurrentAttributes()
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
     // 屏蔽系统复制 / 粘贴 / 查找等菜单（返回 false → 菜单无可用项，不弹出）。
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         false
-    }
-
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
-        if previousTraitCollection?.preferredContentSizeCategory
-            != traitCollection.preferredContentSizeCategory
-            || previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
-            lastSignature = "" // 强制重建属性文本（字号 / 深浅色变化）
-            applyCurrentAttributes()
-        }
     }
 
     // MARK: 内容应用
@@ -177,7 +189,7 @@ final class MarkableTextViewInternal: UITextView {
         ]
         let result = NSMutableAttributedString(string: currentText, attributes: base)
         let nsLength = (currentText as NSString).length
-        for mark in currentMarks {
+        for (_, mark) in resolvedMarks() {
             let range = NSRange(location: mark.start, length: mark.end - mark.start)
             guard range.location >= 0, range.length > 0, NSMaxRange(range) <= nsLength else {
                 continue
@@ -194,8 +206,32 @@ final class MarkableTextViewInternal: UITextView {
         return result
     }
 
+    /// 渲染用标记：若标记存了 selectedText，先校验该偏移处的文字是否一致；
+    /// 不一致就在全文里搜索这段文字重新定位，找不到则隐藏该标记。
+    /// 旧记录（selectedText 为 nil）保持按偏移渲染。
+    /// 返回 (原始标记, 渲染用标记)：点选改样式 / 取消时仍按原始标记操作，本机数据不动。
+    private func resolvedMarks() -> [(original: TextMark, display: TextMark)] {
+        let nsText = currentText as NSString
+        return currentMarks.compactMap { mark in
+            guard let selected = mark.selectedText, !selected.isEmpty else {
+                return (mark, mark)
+            }
+            let range = NSRange(location: mark.start, length: mark.end - mark.start)
+            if range.location >= 0, range.length > 0, NSMaxRange(range) <= nsText.length,
+               nsText.substring(with: range) == selected {
+                return (mark, mark)
+            }
+            let found = nsText.range(of: selected)
+            guard found.location != NSNotFound else { return nil }
+            let display = TextMark(
+                start: found.location, end: found.location + found.length,
+                kind: mark.kind, selectedText: selected)
+            return (mark, display)
+        }
+    }
+
     func mark(at location: Int) -> TextMark? {
-        currentMarks.first { location >= $0.start && location < $0.end }
+        resolvedMarks().first { location >= $0.display.start && location < $0.display.end }?.original
     }
 
     // MARK: - 浮动工具栏
@@ -279,10 +315,12 @@ final class MarkableTextViewInternal: UITextView {
     private func applyMark(kind: TextMark.Kind) {
         let selection = selectedRange
         guard selection.length > 0 else { return }
+        let selectedText = (currentText as NSString).substring(with: selection)
         let newMark = TextMark(
             start: selection.location,
             end: selection.location + selection.length,
-            kind: kind)
+            kind: kind,
+            selectedText: selectedText)
         currentMarks = TextMark.merging(newMark, into: currentMarks)
         lastSignature = ""
         onMarksChanged?(currentMarks)
@@ -294,7 +332,8 @@ final class MarkableTextViewInternal: UITextView {
         let others = currentMarks.filter { $0 != mark }
         let changed = TextMark(
             start: mark.start, end: mark.end,
-            kind: mark.kind == .highlight ? .underline : .highlight)
+            kind: mark.kind == .highlight ? .underline : .highlight,
+            selectedText: mark.selectedText)
         currentMarks = TextMark.merging(changed, into: others)
         lastSignature = ""
         onMarksChanged?(currentMarks)
