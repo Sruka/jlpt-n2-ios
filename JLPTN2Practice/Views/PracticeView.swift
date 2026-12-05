@@ -11,12 +11,14 @@ struct PracticeView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query private var allAnswers: [AnswerRecord]
+    @Query private var allMarks: [MarkRecord]
 
     @State private var currentIndex: Int = 0
     @State private var showResults = false
 
     private var answersByID: [String: AnswerRecord] {
-        Dictionary(uniqueKeysWithValues: allAnswers.map { ($0.questionID, $0) })
+        Dictionary(allAnswers.map { ($0.questionID, $0) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private var answeredCount: Int {
@@ -40,6 +42,7 @@ struct PracticeView: View {
                         index: currentIndex + 1,
                         total: set.questions.count,
                         answer: answersByID[question.id],
+                        allMarks: allMarks,
                         interactive: true,
                         onAnswer: { selected in
                             PracticeData.saveAnswer(
