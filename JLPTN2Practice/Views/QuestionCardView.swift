@@ -36,7 +36,11 @@ struct QuestionCardView: View {
             optionsList
             if let answer {
                 feedback(answer: answer)
-                explanation
+                // 真题解析为空时不显示解析区（JEES 不公布官方答案，
+                // 真题 explanation 全部为空；每日题解析非空，不受影响）。
+                if !question.explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    explanation
+                }
             }
             usageNote
         }
