@@ -1,8 +1,16 @@
 // Question.swift
-// 题库数据模型：与 Questions/questions.json 的结构一一对应。
-// 顶层 {"meta": {...}, "questions": [...]}；每题字段见 Question。
+// 题库数据模型：与 Questions/ 下的周文件结构一一对应。
+// 每周文件顶层 {"meta": {...}, "questions": [...]}；每题字段见 Question。
+// manifest（Questions/manifest.json）列出各周文件的相对路径，
+// App 拉取后把各周的 questions 合并成一个 QuestionBank。
 
 import Foundation
+
+/// 题库清单：各周文件的相对路径（相对 Questions/），按时间顺序。
+struct BankManifest: Decodable {
+    let version: Int?
+    let files: [String]
+}
 
 /// 一套题（同一 setDate 的 10 道题）。
 struct DailySet: Identifiable, Hashable {
@@ -18,8 +26,8 @@ struct DailySet: Identifiable, Hashable {
     }
 }
 
-struct QuestionBank: Decodable {
-    struct Meta: Decodable {
+struct QuestionBank: Codable {
+    struct Meta: Codable {
         let title: String?
         let sets: Int?
         let totalQuestions: Int?
@@ -43,6 +51,13 @@ struct QuestionBank: Decodable {
                                        uniquingKeysWith: { first, _ in first })
     }
 
+    /// 合并各周文件时合成的 meta：标题固定，套数与总题数按实际算出。
+    static func mergedMeta(questions: [Question]) -> Meta {
+        Meta(title: "JLPT N2 每日练习题库",
+             sets: Set(questions.map(\.setDate)).count,
+             totalQuestions: questions.count)
+    }
+
     private enum CodingKeys: String, CodingKey { case meta, questions }
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -50,10 +65,18 @@ struct QuestionBank: Decodable {
                   questions: try container.decode([Question].self, forKey: .questions))
     }
 
+    /// 编码时只写 meta 与 questions（sets / questionByID 是解码时算出的派生值）。
+    /// 缓存用：合并后的题库以此形式存为 questions-remote.json。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(meta, forKey: .meta)
+        try container.encode(questions, forKey: .questions)
+    }
+
     static let empty = QuestionBank(meta: nil, questions: [])
 }
 
-struct Question: Decodable, Identifiable, Hashable {
+struct Question: Codable, Identifiable, Hashable {
     let id: String
     let group: String            // "A"..."F"
     let groupName: String
