@@ -138,7 +138,7 @@ struct QuestionCardView: View {
                     .background(Circle().fill(numberBackground(isAnswered: isAnswered, isCorrectOption: isCorrectOption, isSelected: isSelected)))
                     .foregroundStyle(numberForeground(isAnswered: isAnswered, isCorrectOption: isCorrectOption, isSelected: isSelected))
                 Text(text)
-                    .font(.body)
+                    .font(.japaneseBody)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(.primary)
                 Spacer()
