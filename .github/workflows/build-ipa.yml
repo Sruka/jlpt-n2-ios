@@ -21,9 +21,11 @@ jobs:
 
       - name: Select Xcode
         run: |
-          # 固定版本，路徑以 runner 映象實際安裝的為準，避免映象升級後構建行為變化
           sudo xcode-select -s /Applications/Xcode_26.0.app
           xcodebuild -version
+
+      - name: Download iOS platform
+        run: xcodebuild -downloadPlatform iOS
 
       - name: Build (unsigned)
         run: |
