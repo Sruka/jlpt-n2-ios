@@ -10,11 +10,12 @@ struct QuestionCardView: View {
     let index: Int            // 本套内第几题（1-based）
     let total: Int
     let answer: AnswerRecord? // nil = 未作答
+    /// 该题所属页一次查出的全部标记（由父视图传下来，避免每张卡片各查一次全表）。
+    let allMarks: [MarkRecord]
     var interactive: Bool = true
     var onAnswer: ((Int) -> Void)?
 
     @Environment(\.modelContext) private var modelContext
-    @Query private var allMarks: [MarkRecord]
 
     private var category: CategoryInfo { question.category }
 
