@@ -37,6 +37,24 @@ struct MarkableTextView: UIViewRepresentable {
         uiView.apply(text: text, font: font, marks: marks, interactive: interactive)
     }
 
+    /// 关键：UITextView（isScrollEnabled = false）默认按内容固有尺寸上报宽度，
+    /// 未布局时文本会按单行展开，导致整张卡片比屏幕宽、左右被裁。
+    /// 这里按 SwiftUI 给定的宽度换行量高度，强制宽度等于可用宽度。
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, uiView: MarkableTextViewInternal, context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else {
+            return nil
+        }
+        let originalWidth = uiView.frame.width
+        uiView.frame.size.width = width
+        uiView.layoutIfNeeded()
+        let fitting = uiView.sizeThatFits(
+            CGSize(width: width, height: .greatestFiniteMagnitude))
+        uiView.frame.size.width = originalWidth
+        return CGSize(width: width, height: max(fitting.height, 0))
+    }
+
     final class Coordinator: NSObject, UITextViewDelegate {
         weak var textView: MarkableTextViewInternal?
 
