@@ -1,8 +1,32 @@
-# questions.json Schema
+# 题库 Schema（按周拆分）
 
-题库文件：`Questions/questions.json`。App 内置一份，远程也用同一份
-（`AppConfig.remoteQuestionsURLs` 的地址）。新增题目时只改这个文件，
-提交到 `main` 后 App 下次拉取自动更新，无需重装。
+题库按周拆分，一周一个 JSON 文件，按年 / 月份放进文件夹；
+`Questions/manifest.json` 列出全部周文件（按时间顺序）。
+App 先拉 manifest，再并行拉各周文件合并成一个题库；
+内置题库同样是包里的 manifest + 各周文件（Xcode 里 Questions 是文件夹引用，
+新加周文件不用改工程）。
+
+```
+Questions/
+  manifest.json                  # {"version": 1, "files": ["2026/11/week-2026-11-02.json", ...]}
+  2026/
+    11/
+      week-2026-11-02.json       # 周一 11-02 那周（11-08 一套）
+      week-2026-11-09.json       # 11-09 ~ 11-15，7 套
+      week-2026-11-16.json
+      week-2026-11-23.json
+      week-2026-11-30.json       # 11-30 ~ 12-05，6 套（12-06 休息日，无题）
+```
+
+- 周 = 周一至周日。文件名 `week-<周一日期>.json`，文件夹是周一的年 / 月。
+- 每周文件与旧的单文件同结构：顶层 `{"meta": {...}, "questions": [...]}`，
+  meta 里写该周的 `week` / `weekStart` / `weekEnd` / `sets` / `totalQuestions` /
+  `byGroup` / `perSet`（只含本周的套）。
+- 新增一套时：把 10 道题追加到**当周文件**；先跑
+  `python3 scripts/assign_difficulty.py <当周文件>` 加难度系数，
+  再跑 `python3 scripts/validate_questions.py` 全库校验。
+  新一周开始时新建一个周文件，并把它的相对路径追加到 manifest 的 `files` 末尾。
+- 远程地址：`AppConfig.remoteManifestURLs`（GitHub raw → jsDelivr 回退）。
 
 校验脚本 `scripts/validate_questions.py` 与 App 内的 `BankValidator`
 按同一规则检查；推送前请先跑一遍校验脚本。
