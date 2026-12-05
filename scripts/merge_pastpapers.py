@@ -34,11 +34,12 @@ def main():
         data = load(f)
         qs = data["questions"]
         meta = data.get("meta", {})
-        # 该场是否已在 base 里（按 setDate 判断，避免重复合并）
+        # 该场若已在 base 里，用 PP 文件的版本替换（保证 PP 文件的修正能进来）
         dates = {q["setDate"] for q in qs}
         if dates <= seen_dates:
-            print(f"跳过 {f.name}（已合并）")
-            continue
+            all_qs = [q for q in all_qs if q["setDate"] not in dates]
+            seen_dates -= dates
+            print(f"替换 {f.name}（已有旧版）")
         if meta.get("totalQuestions") != len(qs):
             print(f"WARN {f.name}: meta.totalQuestions={meta.get('totalQuestions')}，实际 {len(qs)}")
         all_qs.extend(qs)
