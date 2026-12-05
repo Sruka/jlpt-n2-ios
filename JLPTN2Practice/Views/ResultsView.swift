@@ -21,6 +21,14 @@ struct ResultsView: View {
         return set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count
     }
 
+    private var correctIDs: Set<String> {
+        Set(set.questions.filter { answersByID[$0.id]?.isCorrect == true }.map { $0.id })
+    }
+
+    private var estimatedScore: Int {
+        ScoreEstimator.estimatedScore(questions: set.questions, correctIDs: correctIDs)
+    }
+
     private var wrongQuestions: [Question] {
         return set.questions.filter { question in
             guard let answer = answersByID[question.id] else { return false }
@@ -46,13 +54,18 @@ struct ResultsView: View {
 
     private var scoreBlock: some View {
         VStack(spacing: 8) {
-            Text("答对 \(correctCount) / \(set.questions.count) 题")
+            Text("估分 \(estimatedScore)")
                 .font(.largeTitle)
                 .bold()
-            Text("正确率 \(Int(Double(correctCount) / Double(max(set.questions.count, 1)) * 100))%")
+                .monospacedDigit()
+            Text("答对 \(correctCount) / \(set.questions.count) 题 · 正确率 \(Int(Double(correctCount) / Double(max(set.questions.count, 1)) * 100))%")
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+            Text("按 JLPT 换算思路估算：难题分值高、易题分值低，\n仅供参考，不是官方分数。")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
             if correctCount == set.questions.count && !set.questions.isEmpty {
                 Text("全对，漂亮。")
                     .font(.headline)
