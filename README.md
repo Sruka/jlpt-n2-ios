@@ -21,42 +21,47 @@
 
 ## 题库：远程更新，不用重装
 
-**不需要买云服务器。** 题库就是仓库里的一个文件：
+**不需要买云服务器。** 题库按周拆成一个个小文件，放在仓库里：
 
 ```
-Questions/questions.json
+Questions/
+  manifest.json                  # 清单，列出各周文件
+  2026/11/week-2026-11-09.json   # 一周一个文件（周一至周日）
+  ...
 ```
 
-- **新增题目**：直接在仓库里更新 `Questions/questions.json`（保持原有结构：
-  顶层 `meta` + `questions` 数组，每题有 `id` / `group` / `options` /
-  `correctIndex` 等字段），提交到 `main` 分支即可。
+- **新增题目**：把 10 道题追加到**当周文件**（保持原有结构：顶层 `meta` +
+  `questions` 数组，每题有 `id` / `group` / `options` / `correctIndex` 等字段），
+  先跑 `python3 scripts/assign_difficulty.py <当周文件>` 加难度系数，
+  再跑 `python3 scripts/validate_questions.py` 校验，提交到 `main` 分支即可。
+  新一周开始时新建一个周文件，并把它的相对路径追加到 `manifest.json` 的 `files` 末尾。
 - **App 自动取到**：App 启动、以及回到前台时（距上次尝试满 6 小时才再拉）
-  在后台拉取这个文件，校验结构通过且套数不少于当前题库时才缓存到本机并
-  用新题库出题；如果拉取时首页已经渲染完，题库更新后今日题集会自动刷新。
-  拉取有 10 秒超时，GitHub raw 直链不通时自动试 jsDelivr 镜像。
-  不用重装 App，也不用重新打包。
+  在后台先拉 `manifest.json`，再并行拉各周文件合并，校验结构通过且套数不少于
+  当前题库时才缓存到本机并用新题库出题；如果拉取时首页已经渲染完，题库更新后
+  今日题集会自动刷新。拉取有 10 秒超时，GitHub raw 直链不通时自动试 jsDelivr 镜像。
+  不用重装 App，也不用重新打包。**我的页还有个「立即同步」按钮**，点一下马上拉，
+  不用等 6 小时。
 - **离线兜底**：拉取失败或没网时，先用上次缓存的远程题库（如果有），再没有就
-  用 App 内置的题库（打包时一并带进去的 `Questions/questions.json`）。
+  用 App 内置的题库（打包时一并带进去的 `Questions/` 文件夹）。
   整个过程静默进行，不阻塞界面、不弹失败提示。
 - **今日选套**：按日期选——优先当天日期的套；当天没有新题时，补做日期早于
   今天、且还没做完的最早一套；都没有时今日页会提示「今天没有新题」并可去
-  复习错题。历史里没做完的套点开可直接补做。
+  复习错题。日历里没做完的套点开可直接补做。
 - **校验**：拉取到的题库要过 `BankValidator` 检查（题号唯一、每套 10 题、
   答案文本与选项一致等），不通过不应用；推送前请先跑
-  `python3 scripts/validate_questions.py Questions/questions.json`，
-  详见 `docs/questions-schema.md`。
+  `python3 scripts/validate_questions.py`，详见 `docs/questions-schema.md`。
 
 ### 改远程题库地址
 
 远程地址只有一个地方定义，改一处即可：
 
-`JLPTN2Practice/Config.swift` → `AppConfig.remoteQuestionsURLStrings`
-（按序尝试的地址数组：第 1 个是 GitHub raw 直链，第 2 个是 jsDelivr 镜像）
+`JLPTN2Practice/Config.swift` → `AppConfig.remoteManifestURLStrings`
+（按序尝试的 manifest 地址数组：第 1 个是 GitHub raw 直链，第 2 个是 jsDelivr 镜像）
 
 ```swift
-static let remoteQuestionsURLStrings = [
-    "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json",
-    "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/questions.json",
+static let remoteManifestURLStrings = [
+    "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/manifest.json",
+    "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/manifest.json",
 ]
 ```
 
@@ -128,7 +133,7 @@ IPA 是未签名的，需要用自己的免费 Apple ID 重签名后安装：
 
 ## 题库来源
 
-`Questions/questions.json` 里的题目是为本 App 编写的原创练习题，
+`Questions/` 里各周文件中的题目是为本 App 编写的原创练习题，
 不是官方真题或教材原文。代码用 MIT 协议开源（见 `LICENSE`），
 题库内容不在该协议范围内，如需转载或商用请先联系作者。
 
@@ -147,19 +152,24 @@ JLPTN2Practice/
     Persistence.swift          SwiftData 模型（答题记录、标记）与统计、备份导出/导入
   Views/
     ContentView.swift          TabView（今日 / 错题）
-    HomeView.swift             今日卡片、统计、历史记录、备份菜单
+    HomeView.swift             今日卡片、统计、日历打卡、备份菜单
     PracticeView.swift         练习页（一次一题）
     QuestionCardView.swift     题目卡片（文章、题干、选项、解析）
     ResultsView.swift          结果页与错题回顾
     HistoryView.swift          历史详情（整套只读回顾）
+    CalendarHistoryView.swift  日历打卡（哪天做了、哪天没做）
+    ProfileView.swift          我的页（手动同步题库、版本）
     MistakesView.swift         错题列表与详情
     MarkableTextView.swift     UITextView 原生选词 + 高亮/划线工具栏
 Questions/
-  questions.json               内置题库（每日 10 题，按日期成套），同时也是远程题库的源文件
+  manifest.json                题库清单（各周文件的相对路径）
+  2026/11/week-2026-11-09.json  一周一个文件（周一至周日），按年/月分文件夹
 scripts/
   validate_questions.py        题库校验脚本（推送前跑一遍）
+  assign_difficulty.py         给当周文件每道题加难度系数
+  split_questions_by_week.py   单文件题库按周拆分（一次性迁移脚本）
 docs/
-  questions-schema.md          questions.json 的字段与校验规则
+  questions-schema.md          周文件与 manifest 的字段与校验规则
 .github/workflows/
   build-ipa.yml                GitHub Actions：构建未签名 IPA（仅手动触发）
   validate-questions.yml       GitHub Actions：题库变动时自动校验
