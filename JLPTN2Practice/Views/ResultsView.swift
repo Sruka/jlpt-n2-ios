@@ -10,9 +10,11 @@ struct ResultsView: View {
     @Binding var path: NavigationPath
 
     @Query private var allAnswers: [AnswerRecord]
+    @Query private var allMarks: [MarkRecord]
 
     private var answersByID: [String: AnswerRecord] {
-        Dictionary(uniqueKeysWithValues: allAnswers.map { ($0.questionID, $0) })
+        Dictionary(allAnswers.map { ($0.questionID, $0) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private var correctCount: Int {
@@ -74,6 +76,7 @@ struct ResultsView: View {
                     index: (set.questions.firstIndex(of: question) ?? offset) + 1,
                     total: set.questions.count,
                     answer: answersByID[question.id],
+                    allMarks: allMarks,
                     interactive: false)
             }
         }
