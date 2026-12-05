@@ -43,11 +43,11 @@ Questions/questions.json
 
 ```swift
 static let remoteQuestionsURLString =
-    "https://raw.githubusercontent.com/runatsu/jlpt-n2-ios/main/Questions/questions.json"
+    "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json"
 ```
 
 仓库名以最终创建的为准：如果仓库名或分支名变了，把上面这行里的
-`runatsu/jlpt-n2-ios` / `main` 换成实际值即可。
+`Sruka/jlpt-n2-ios` / `main` 换成实际值即可。
 注意：GitHub raw 直链要求仓库是公开的（或该文件可公开访问），否则 App 拉不到。
 
 ## 从源码构建（GitHub Actions，无需 Mac）
@@ -60,7 +60,7 @@ git init
 git add .
 git commit -m "JLPT N2 每日练习 iOS App"
 git branch -M main
-git remote add origin https://github.com/runatsu/jlpt-n2-ios.git
+git remote add origin https://github.com/Sruka/jlpt-n2-ios.git
 git push -u origin main
 ```
 
