@@ -8,6 +8,8 @@ import SwiftData
 struct ResultsView: View {
     let set: DailySet
     @Binding var path: NavigationPath
+    /// 返回按钮文案：每日练习默认“回到今日页”；真题页传入“回到真题”。
+    var returnLabel: String = "回到今日页"
 
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
@@ -40,7 +42,7 @@ struct ResultsView: View {
         ScrollView {
             VStack(spacing: 20) {
                 scoreBlock
-                Button("回到今日页") { path = NavigationPath() }
+                Button(returnLabel) { path = NavigationPath() }
                     .buttonStyle(.borderedProminent)
                 if !wrongQuestions.isEmpty {
                     mistakesBlock
