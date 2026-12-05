@@ -64,6 +64,8 @@ struct MistakeDetailView: View {
     let question: Question
     let answer: AnswerRecord
 
+    @Query private var allMarks: [MarkRecord]
+
     var body: some View {
         ScrollView {
             QuestionCardView(
@@ -71,6 +73,7 @@ struct MistakeDetailView: View {
                 index: 1,
                 total: 1,
                 answer: answer,
+                allMarks: allMarks,
                 interactive: false)
                 .padding()
         }
