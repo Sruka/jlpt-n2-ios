@@ -1,0 +1,81 @@
+// ResultsView.swift
+// 结果页：答对 X / 10 题与正确率；全对显示「全对，漂亮。」；
+// 下方是错题回顾（错题的完整卡片，只读，不可再答）。
+
+import SwiftUI
+import SwiftData
+
+struct ResultsView: View {
+    let set: DailySet
+    @Binding var path: NavigationPath
+
+    @Query private var allAnswers: [AnswerRecord]
+
+    private var answersByID: [String: AnswerRecord] {
+        Dictionary(uniqueKeysWithValues: allAnswers.map { ($0.questionID, $0) })
+    }
+
+    private var correctCount: Int {
+        set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count
+    }
+
+    private var wrongQuestions: [Question] {
+        set.questions.filter { question in
+            guard let answer = answersByID[question.id] else { return false }
+            return !answer.isCorrect
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                scoreBlock
+                Button("回到今日页") { path = NavigationPath() }
+                    .buttonStyle(.borderedProminent)
+                if !wrongQuestions.isEmpty {
+                    mistakesBlock
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("练习结果")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var scoreBlock: some View {
+        VStack(spacing: 8) {
+            Text("答对 \(correctCount) / \(set.questions.count) 题")
+                .font(.largeTitle)
+                .bold()
+            Text("正确率 \(Int(Double(correctCount) / Double(max(set.questions.count, 1)) * 100))%")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            if correctCount == set.questions.count && !set.questions.isEmpty {
+                Text("全对，漂亮。")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var mistakesBlock: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("错题回顾 (\(wrongQuestions.count))")
+                .font(.title3)
+                .bold()
+            ForEach(Array(wrongQuestions.enumerated()), id: \.element.id) { offset, question in
+                QuestionCardView(
+                    question: question,
+                    index: (set.questions.firstIndex(of: question) ?? offset) + 1,
+                    total: set.questions.count,
+                    answer: answersByID[question.id],
+                    interactive: false)
+            }
+        }
+    }
+}
