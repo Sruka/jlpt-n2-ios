@@ -1,0 +1,13 @@
+# DerivedData / build outputs
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+
+# Xcode user state
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+
+# macOS
+.DS_Store
