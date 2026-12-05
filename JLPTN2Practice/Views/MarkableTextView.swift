@@ -25,6 +25,8 @@ struct MarkableTextView: UIViewRepresentable {
         textView.isEditable = false
         textView.isSelectable = true
         textView.isScrollEnabled = false
+        // 选词时不显示苹果 AI 书写工具按钮（只留我们自己的高亮/划线/Moji 工具栏）
+        textView.writingToolsBehavior = .none
         textView.textContainerInset = .zero
         textView.textContainer.lineFragmentPadding = 0
         textView.delegate = context.coordinator
