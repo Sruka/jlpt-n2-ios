@@ -12,15 +12,20 @@ import SwiftData
 @main
 struct JLPTN2PracticeApp: App {
     @StateObject private var bankStore = BankStore()
+    @StateObject private var papersStore = PastPapersStore()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(bankStore)
+                .environmentObject(papersStore)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        Task { await bankStore.refreshIfStale() }
+                        Task {
+                            await bankStore.refreshIfStale()
+                            await papersStore.refreshIfStale()
+                        }
                     }
                 }
         }
