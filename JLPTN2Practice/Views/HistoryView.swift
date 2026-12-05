@@ -16,7 +16,7 @@ struct HistoryDetailView: View {
     }
 
     private var answeredCount: Int {
-        set.questions.filter { answersByID[$0.id] != nil }.count
+        return set.questions.filter { answersByID[$0.id] != nil }.count
     }
 
     var body: some View {
