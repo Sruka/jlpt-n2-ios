@@ -29,6 +29,19 @@ enum AppConfig {
         baseManifestURL.deletingLastPathComponent().appendingPathComponent(relativePath)
     }
 
+    /// 真题远程地址（按序尝试）：Questions/pastpapers.json，单文件，
+    /// 9 场 632 题（2019-07 至 2025-07，笔试部分）。
+    /// 第 1 个是 GitHub raw 直链；第 2 个是 jsDelivr 镜像，仅作回退——
+    /// jsDelivr 有缓存延迟，新题推送后可能要等一段时间才可见。
+    static let remotePastPapersURLStrings = [
+        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/pastpapers.json",
+        "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/pastpapers.json",
+    ]
+
+    static var remotePastPapersURLs: [URL] {
+        remotePastPapersURLStrings.compactMap(URL.init(string:))
+    }
+
     // MARK: - Moji辞書跳转
 
     /// Moji辞書 App 的 URL scheme（与 App Store 上的应用名 MOJisho 一致）。
@@ -68,6 +81,9 @@ enum AppConfig {
 
     /// 远程题库在本地的缓存文件名（Application Support 目录）。
     static let remoteCacheFileName = "questions-remote.json"
+
+    /// 远程真题在本地的缓存文件名（与每日题库分开存）。
+    static let pastPapersCacheFileName = "pastpapers-remote.json"
 
     /// App 内显示用的日期格式（zh_CN）。
     static let displayDateFormatter: DateFormatter = {
