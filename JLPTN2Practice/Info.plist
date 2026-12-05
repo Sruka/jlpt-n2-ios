@@ -26,6 +26,11 @@
 	<array>
 		<string>mojisho</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>KleeOne-Regular.ttf</string>
+		<string>KleeOne-SemiBold.ttf</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>
