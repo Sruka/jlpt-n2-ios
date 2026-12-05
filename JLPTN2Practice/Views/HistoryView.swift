@@ -19,9 +19,33 @@ struct HistoryDetailView: View {
         return set.questions.filter { answersByID[$0.id] != nil }.count
     }
 
+    private var isComplete: Bool {
+        !set.questions.isEmpty && answeredCount == set.questions.count
+    }
+
+    private var estimatedScore: Int {
+        let correctIDs = Set(set.questions.filter { answersByID[$0.id]?.isCorrect == true }.map { $0.id })
+        return ScoreEstimator.estimatedScore(questions: set.questions, correctIDs: correctIDs)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if isComplete {
+                    HStack {
+                        Text("估分 \(estimatedScore)")
+                            .font(.title2)
+                            .bold()
+                            .monospacedDigit()
+                        Spacer()
+                        Text("答对 \(set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count)/\(set.questions.count) 题")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
                 ForEach(Array(set.questions.enumerated()), id: \.element.id) { offset, question in
                     let answer = answersByID[question.id]
                     VStack(alignment: .leading, spacing: 8) {
