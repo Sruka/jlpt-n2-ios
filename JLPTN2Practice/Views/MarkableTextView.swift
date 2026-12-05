@@ -258,9 +258,40 @@ final class MarkableTextViewInternal: UITextView {
     func showSelectionToolbar() {
         guard let range = selectedTextRange else { return }
         let anchor = firstRect(for: range)
+        // 选区若落在已有标记上：长按已标记的文字也要能取消（原来只有“点一下”
+        // 光标落在标记上才出现取消入口，长按选词时只有“高亮/划线”，无法取消）。
+        let selection = selectedRange
+        let selStart = selection.location
+        let selEnd = selection.location + selection.length
+        let overlapped = resolvedMarks().filter {
+            $0.display.start < selEnd && $0.display.end > selStart
+        }
+        if overlapped.isEmpty {
+            presentToolbar(buttons: [
+                ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
+                ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
+                ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
+            ], anchor: anchor)
+            return
+        }
+        if overlapped.count == 1,
+           let pair = overlapped.first,
+           selStart >= pair.display.start, selEnd <= pair.display.end {
+            // 选区完全落在单个标记内：可改样式 / 取消
+            let toggleTitle = pair.original.kind == .highlight ? "改成划线" : "改成高亮"
+            presentToolbar(buttons: [
+                (toggleTitle, { [weak self] in self?.toggleMarkKind(pair.original) }),
+                ("取消标记", { [weak self] in self?.removeMark(pair.original) }),
+                ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
+            ], anchor: anchor)
+            return
+        }
+        // 选区横跨多个标记或只盖住标记的一部分：只提供取消（删掉所有相交的标记）
+        let targets = overlapped.map(\.original)
         presentToolbar(buttons: [
-            ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
-            ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
+            ("取消标记", { [weak self] in self?.removeMarks(targets) }),
             ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
             ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
         ], anchor: anchor)
@@ -361,7 +392,11 @@ final class MarkableTextViewInternal: UITextView {
     }
 
     private func removeMark(_ mark: TextMark) {
-        currentMarks = currentMarks.filter { $0 != mark }
+        removeMarks([mark])
+    }
+
+    private func removeMarks(_ marks: [TextMark]) {
+        currentMarks = currentMarks.filter { !marks.contains($0) }
         lastSignature = ""
         onMarksChanged?(currentMarks)
         applyCurrentAttributes()
