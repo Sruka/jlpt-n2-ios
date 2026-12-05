@@ -1,0 +1,112 @@
+// Question.swift
+// 题库数据模型：与 Questions/questions.json 的结构一一对应。
+// 顶层 {"meta": {...}, "questions": [...]}；每题字段见 Question。
+
+import Foundation
+
+/// 一套题（同一 setDate 的 10 道题）。
+struct DailySet: Identifiable, Hashable {
+    var id: String { setDate }
+    let setDate: String
+    let questions: [Question]
+
+    /// 这套题覆盖的两个类别，例如 ["A", "B"]。
+    var groups: [String] {
+        var seen: [String] = []
+        for q in questions where !seen.contains(q.group) { seen.append(q.group) }
+        return seen
+    }
+}
+
+struct QuestionBank: Decodable {
+    struct Meta: Decodable {
+        let title: String?
+        let sets: Int?
+        let totalQuestions: Int?
+    }
+
+    let meta: Meta?
+    let questions: [Question]
+
+    static let empty = QuestionBank(meta: nil, questions: [])
+
+    /// 按 setDate 分组，日期升序。
+    var sets: [DailySet] {
+        let grouped = Dictionary(grouping: questions, by: \.setDate)
+        return grouped.keys.sorted().map { date in
+            DailySet(setDate: date, questions: (grouped[date] ?? []).sorted { $0.id < $1.id })
+        }
+    }
+
+    var questionByID: [String: Question] {
+        Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0) })
+    }
+}
+
+struct Question: Decodable, Identifiable, Hashable {
+    let id: String
+    let group: String            // "A"..."F"
+    let groupName: String
+    let setDate: String          // "yyyy-MM-dd"
+    let stem: String
+    let options: [String]        // 恰好 4 项
+    let correctIndex: Int        // 0-based
+    let answerText: String
+    let explanation: String      // 中文解析
+    let passage: String?         // E / F 有：文章或通知正文
+    let question: String?        // E / F 有：问题句
+    let instruction: String?     // E 有：导入语
+    let format: String?          // E 有："short-quote" / "full-article"
+    let sourceFile: String?
+
+    /// 类别信息（中文名 / 日文名），见 CategoryInfo。
+    var category: CategoryInfo { CategoryInfo.forGroup(group) }
+
+    /// 展示用的题干：去掉题干里与 passage / instruction 重复的部分，
+    /// 只留真正的问题句，避免同一段文字出现两次。
+    /// - F：题干以通知（passage）开头，去掉通知，只留条件句。
+    /// - E 短引用：题干 = 导入语 + 「引用」+ 问题句，去掉导入语与引用，只留问题句。
+    /// - E 整篇：题干 = 导入语 + 全文（passage），导入语本身就是问题句，
+    ///   去掉后为空——此时卡片只显示导入语与文章框，不再重复显示题干。
+    /// 注意：stem 字段上的高亮/划线偏移以这份展示文本为准。
+    var displayStem: String {
+        var text = stem.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let instruction, !instruction.isEmpty, text.hasPrefix(instruction) {
+            text = String(text.dropFirst(instruction.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let passage, !passage.isEmpty else { return text }
+        if text == passage { return "" }
+        if text.hasPrefix(passage) {
+            return String(text.dropFirst(passage.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let quoted = "「\(passage)」"
+        if let range = text.range(of: quoted) {
+            return String(text[range.upperBound...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return text
+    }
+}
+
+/// 类别 A–F 的中文名 / 日文名（与网页版练习空间一致）。
+struct CategoryInfo: Hashable {
+    let letter: String
+    let chineseName: String
+    let japaneseName: String
+
+    static let all: [CategoryInfo] = [
+        CategoryInfo(letter: "A", chineseName: "文法·句子排序", japaneseName: "文法・並べ替え"),
+        CategoryInfo(letter: "B", chineseName: "词汇·用法与近义", japaneseName: "語彙"),
+        CategoryInfo(letter: "C", chineseName: "文法·敬语授受接续", japaneseName: "文法・敬語"),
+        CategoryInfo(letter: "D", chineseName: "短篇阅读", japaneseName: "読解・短文"),
+        CategoryInfo(letter: "E", chineseName: "长篇阅读·作者观点", japaneseName: "読解・長文"),
+        CategoryInfo(letter: "F", chineseName: "信息检索", japaneseName: "情報検索"),
+    ]
+
+    static func forGroup(_ letter: String) -> CategoryInfo {
+        all.first { $0.letter == letter }
+            ?? CategoryInfo(letter: letter, chineseName: "练习", japaneseName: "")
+    }
+}
