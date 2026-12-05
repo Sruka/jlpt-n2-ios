@@ -159,7 +159,7 @@ final class BankStore: ObservableObject {
             }
             return merged
         }
-        return QuestionBank(meta: .mergedMeta(questions: allQuestions), questions: allQuestions)
+        return QuestionBank(meta: QuestionBank.mergedMeta(questions: allQuestions), questions: allQuestions)
     }
 
     // MARK: - 内置题库与缓存
@@ -178,7 +178,7 @@ final class BankStore: ObservableObject {
             allQuestions.append(contentsOf: bank.questions)
         }
         guard !allQuestions.isEmpty else { return nil }
-        return QuestionBank(meta: .mergedMeta(questions: allQuestions), questions: allQuestions)
+        return QuestionBank(meta: QuestionBank.mergedMeta(questions: allQuestions), questions: allQuestions)
     }
 
     static var cacheURL: URL? {
