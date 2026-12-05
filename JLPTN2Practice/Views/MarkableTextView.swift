@@ -78,18 +78,38 @@ struct MarkableTextView: UIViewRepresentable {
 // MARK: - 字体 / 颜色辅助
 
 extension UIFont {
-    /// 题干字体：Body 字号 + 粗体（跟随 Dynamic Type）。
-    static var questionStem: UIFont {
+    /// 日文教科书体（Klee One，应用内嵌的免费开源字体；若字体文件缺失则回退系统字体）。
+    static var japaneseRegular: UIFont {
         let base = UIFont.preferredFont(forTextStyle: .body)
-        guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitBold) else {
+        guard let custom = UIFont(name: "KleeOne-Regular", size: base.pointSize) else {
             return base
         }
-        return UIFont(descriptor: descriptor, size: 0)
+        return UIFontMetrics.default.scaledFont(for: custom)
     }
 
-    /// 文章 / 通知字体：Body 字号、常规粗细。
-    static var questionPassage: UIFont {
-        UIFont.preferredFont(forTextStyle: .body)
+    /// 日文教科书体粗体（Klee One SemiBold，用于题干）。
+    static var japaneseBold: UIFont {
+        let base = UIFont.preferredFont(forTextStyle: .body)
+        guard let custom = UIFont(name: "KleeOne-SemiBold", size: base.pointSize) else {
+            guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitBold) else {
+                return base
+            }
+            return UIFont(descriptor: descriptor, size: 0)
+        }
+        return UIFontMetrics.default.scaledFont(for: custom)
+    }
+
+    /// 题干字体：教科书体粗体（跟随 Dynamic Type）。
+    static var questionStem: UIFont { japaneseBold }
+
+    /// 文章 / 通知字体：教科书体常规粗细。
+    static var questionPassage: UIFont { japaneseRegular }
+}
+
+extension Font {
+    /// 日文教科书体（SwiftUI 侧，用于选项等纯日文文本；缺失时自动回退系统字体）。
+    static var japaneseBody: Font {
+        .custom("KleeOne-Regular", size: 17, relativeTo: .body)
     }
 }
 
