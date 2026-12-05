@@ -62,23 +62,20 @@ struct QuestionCardView: View {
         }
     }
 
-    // MARK: - 文章（灰框，可滚动，可标记）
+    // MARK: - 文章（灰框，直接整段铺开，不做容器内滑动，外层 ScrollView 负责滚动）
 
     private func passageBox(_ passage: String) -> some View {
-        ScrollView {
-            MarkableTextView(
-                text: passage,
-                font: .questionPassage,
-                marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "passage"),
-                interactive: interactive,
-                onMarksChanged: { marks in
-                    PracticeData.saveMarks(
-                        context: modelContext, questionID: question.id,
-                        field: "passage", marks: marks)
-                }
-            )
-        }
-        .frame(maxHeight: 240)
+        MarkableTextView(
+            text: passage,
+            font: .questionPassage,
+            marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "passage"),
+            interactive: interactive,
+            onMarksChanged: { marks in
+                PracticeData.saveMarks(
+                    context: modelContext, questionID: question.id,
+                    field: "passage", marks: marks)
+            }
+        )
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Color(.systemGray6))
