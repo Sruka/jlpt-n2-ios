@@ -5,6 +5,8 @@
 
 import Foundation
 import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
 
 @Model
 final class AnswerRecord {
@@ -30,13 +32,19 @@ final class MarkRecord {
     var start: Int           // UTF-16 偏移
     var end: Int             // UTF-16 偏移（不含）
     var kind: String         // "highlight" 或 "underline"
+    /// 标记时选中的原文片段（可选）。渲染前用它校验偏移：
+    /// 题文改动后偏移若对不上，就按这段文字重新定位，找不到则隐藏该标记。
+    /// 旧记录为 nil 时保持现有行为（只按偏移渲染）。
+    var selectedText: String?
 
-    init(questionID: String, field: String, start: Int, end: Int, kind: String) {
+    init(questionID: String, field: String, start: Int, end: Int, kind: String,
+         selectedText: String? = nil) {
         self.questionID = questionID
         self.field = field
         self.start = start
         self.end = end
         self.kind = kind
+        self.selectedText = selectedText
     }
 }
 
@@ -50,19 +58,23 @@ struct TextMark: Equatable, Hashable {
     var start: Int
     var end: Int
     var kind: Kind
+    /// 标记时选中的原文片段（可选），用于题文改动后的重新定位。
+    var selectedText: String?
 
     var recordKind: String { kind.rawValue }
 
-    init(start: Int, end: Int, kind: Kind) {
+    init(start: Int, end: Int, kind: Kind, selectedText: String? = nil) {
         self.start = start
         self.end = end
         self.kind = kind
+        self.selectedText = selectedText
     }
 
     init(record: MarkRecord) {
         self.start = record.start
         self.end = record.end
         self.kind = Kind(rawValue: record.kind) ?? .highlight
+        self.selectedText = record.selectedText
     }
 }
 
@@ -89,7 +101,11 @@ enum PracticeData {
                 answeredDate: Date(),
                 setDate: question.setDate))
         }
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            print("[Persistence] 保存答案失败：\(error)")
+        }
     }
 
     /// 整段文字的标记整体替换（UITextView 回调给出的已合并好的完整列表）。
@@ -106,9 +122,14 @@ enum PracticeData {
         for mark in marks {
             context.insert(MarkRecord(
                 questionID: questionID, field: field,
-                start: mark.start, end: mark.end, kind: mark.recordKind))
+                start: mark.start, end: mark.end, kind: mark.recordKind,
+                selectedText: mark.selectedText))
         }
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            print("[Persistence] 保存标记失败：\(error)")
+        }
     }
 
     /// 某题某字段的标记（从已取出的全部 MarkRecord 里过滤）。
@@ -173,5 +194,94 @@ struct PracticeStats {
             answeredDays: dayStrings.count,
             streakDays: streak,
             perCategory: perCategory)
+    }
+}
+
+// MARK: - 备份导出 / 导入（JSON 文件，手动备份用）
+// 免费 Apple ID + SideStore 重签：卸载重装、换手机都会丢全部本机记录，
+// 所以提供手动导出 / 导入。导入时只补缺失的记录，绝不覆盖本机已有数据。
+
+struct BackupFile: Codable {
+    var schemaVersion = 1
+    var exportedAt = Date()
+    var answers: [Answer]
+    var marks: [Mark]
+    struct Answer: Codable {
+        var questionID: String; var selectedIndex: Int; var isCorrect: Bool
+        var answeredDate: Date; var setDate: String
+    }
+    struct Mark: Codable {
+        var questionID: String; var field: String; var start: Int; var end: Int; var kind: String
+    }
+}
+
+struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var file: BackupFile
+    init(file: BackupFile) { self.file = file }
+    init(configuration: ReadConfiguration) throws {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        file = try d.decode(BackupFile.self, from: configuration.file.regularFileContents ?? Data())
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return FileWrapper(regularFileWithContents: try e.encode(file))
+    }
+}
+
+enum BackupIO {
+    /// 从当前记录生成备份文件内容。
+    static func exportFile(answers: [AnswerRecord], marks: [MarkRecord]) -> BackupFile {
+        BackupFile(
+            answers: answers.map {
+                BackupFile.Answer(
+                    questionID: $0.questionID,
+                    selectedIndex: $0.selectedIndex,
+                    isCorrect: $0.isCorrect,
+                    answeredDate: $0.answeredDate,
+                    setDate: $0.setDate)
+            },
+            marks: marks.map {
+                BackupFile.Mark(
+                    questionID: $0.questionID,
+                    field: $0.field,
+                    start: $0.start,
+                    end: $0.end,
+                    kind: $0.kind)
+            })
+    }
+
+    /// 合并导入的备份，只补缺失的记录，不覆盖本机已有数据：
+    /// 答案按 questionID，已存在则保留；标记按 (questionID, field) 为单位，
+    /// 本机该字段已有任何标记时整组跳过。保存失败会抛出，由调用方弹提示。
+    static func merge(_ file: BackupFile, into context: ModelContext) throws {
+        var seenAnswerIDs = Set(
+            (try context.fetch(FetchDescriptor<AnswerRecord>())).map(\.questionID))
+        for answer in file.answers {
+            guard seenAnswerIDs.insert(answer.questionID).inserted else { continue }
+            context.insert(AnswerRecord(
+                questionID: answer.questionID,
+                selectedIndex: answer.selectedIndex,
+                isCorrect: answer.isCorrect,
+                answeredDate: answer.answeredDate,
+                setDate: answer.setDate))
+        }
+
+        let existingMarkFields = Set(
+            (try context.fetch(FetchDescriptor<MarkRecord>()))
+                .map { "\($0.questionID)|\($0.field)" })
+        let marksByField = Dictionary(grouping: file.marks) { "\($0.questionID)|\($0.field)" }
+        for (key, group) in marksByField {
+            guard !existingMarkFields.contains(key) else { continue }
+            for mark in group {
+                guard TextMark.Kind(rawValue: mark.kind) != nil else { continue }
+                context.insert(MarkRecord(
+                    questionID: mark.questionID, field: mark.field,
+                    start: mark.start, end: mark.end, kind: mark.kind))
+            }
+        }
+        try context.save()
     }
 }
