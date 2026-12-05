@@ -22,6 +22,8 @@
 		80B77D742083D33FFF51A315 /* Views/ResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62359FF398F818E8A37A6BFA /* Views/ResultsView.swift */; };
 		F79FD4BC60DCAF41AF945E86 /* questions.json in Resources */ = {isa = PBXBuildFile; fileRef = C7C3476A815940C268FF55B4 /* questions.json */; };
 		DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31622F5DB5AF44890238D799 /* Assets.xcassets */; };
+		528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */; };
+		2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +43,8 @@
 		62359FF398F818E8A37A6BFA /* Views/ResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsView.swift; sourceTree = "<group>"; };
 		06CABE0B2A16903D10B9D8EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C7C3476A815940C268FF55B4 /* questions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = questions.json; sourceTree = "<group>"; };
+		BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-Regular.ttf; sourceTree = "<group>"; };
+		9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-SemiBold.ttf; sourceTree = "<group>"; };
 		31622F5DB5AF44890238D799 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -62,6 +66,7 @@
 				31622F5DB5AF44890238D799 /* Assets.xcassets */,
 				209FAC3A625D83C69ADEB15A /* Models */,
 				29AC9F3F890EAF73DB9E7C81 /* Views */,
+				98E1E156C5164FC7BD048151 /* Fonts */,
 		); path = JLPTN2Practice; sourceTree = "<group>"; };
 		209FAC3A625D83C69ADEB15A /* Models */ = {isa = PBXGroup; children = (
 				D3670571AA51ABF988FEA8B7 /* BankStore.swift */,
@@ -81,6 +86,10 @@
 		D9FB403AD71C889E349B66B5 /* Questions */ = {isa = PBXGroup; children = (
 				C7C3476A815940C268FF55B4 /* questions.json */,
 		); path = Questions; sourceTree = "<group>"; };
+		98E1E156C5164FC7BD048151 /* Fonts */ = {isa = PBXGroup; children = (
+				BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */,
+				9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */,
+		); path = Fonts; sourceTree = "<group>"; };
 		547D009064F7C3F13BEF3460 /* Products */ = {isa = PBXGroup; children = (
 				075F59559005FDE975752F66 /* JLPTN2Practice.app */,
 		); name = Products; sourceTree = "<group>"; };
@@ -105,6 +114,8 @@
 /* Begin PBXResourcesBuildPhase section */
 		285BB1C1430063331E9F5DD0 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				F79FD4BC60DCAF41AF945E86 /* questions.json in Resources */,
+				528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */,
+				2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */,
 				DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
@@ -243,7 +254,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -253,7 +264,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -274,7 +285,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -284,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
