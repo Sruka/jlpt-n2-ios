@@ -49,12 +49,6 @@ struct HomeView: View {
         PracticeStats.compute(answers: allAnswers, bank: bank)
     }
 
-    /// 历史记录：题库里日期不晚于今天的各套，最新在前。
-    private var historySets: [DailySet] {
-        let today = AppConfig.setDateFormatter.string(from: Date())
-        return bank.sets.filter { $0.setDate <= today }.reversed()
-    }
-
     private static let monthDayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
@@ -72,7 +66,17 @@ struct HomeView: View {
                     if stats.totalAnswered > 0 {
                         statsBlock
                     }
-                    historyBlock(byID: byID)
+                    MonthCalendarView(
+                        sets: bank.sets,
+                        answersByID: byID
+                    ) { date in
+                        // 没做完的点开直接补做，做完的点开看只读回顾。
+                        if let set = bank.sets.first(where: { $0.setDate == date }) {
+                            let answered = set.questions.filter { byID[$0.id] != nil }.count
+                            path.append(answered < set.questions.count ? HomeRoute.practice(set.setDate)
+                                                                       : HomeRoute.history(set.setDate))
+                        }
+                    }
                     bankSourceFootnote
                 }
                 .padding()
@@ -257,64 +261,6 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
-    }
-
-    // MARK: - 历史记录
-
-    private func historyBlock(byID: [String: AnswerRecord]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("历史记录")
-                .font(.title3)
-                .bold()
-            ForEach(historySets) { set in
-                Button {
-                    // 没做完的套点开直接补做，做完的点开看只读回顾。
-                    let answered = set.questions.filter { byID[$0.id] != nil }.count
-                    path.append(answered < set.questions.count ? HomeRoute.practice(set.setDate)
-                                                               : HomeRoute.history(set.setDate))
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(formattedSetDate(set.setDate))
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                            Text(categoryLine(for: set))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(historyStatus(for: set, byID: byID))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    .padding(.vertical, 8)
-                }
-                .buttonStyle(.plain)
-                Divider()
-            }
-        }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func historyStatus(for set: DailySet, byID: [String: AnswerRecord]) -> String {
-        let answered = set.questions.filter { byID[$0.id] != nil }.count
-        if answered == 0 { return "未作答" }
-        let correct = set.questions.filter { byID[$0.id]?.isCorrect == true }.count
-        let percent = Int(Double(correct) / Double(max(answered, 1)) * 100)
-        if answered < set.questions.count {
-            return "答了 \(answered)/\(set.questions.count) 题"
-        }
-        return "\(answered)/\(set.questions.count) 题 · \(percent)%"
-    }
-
-    private func formattedSetDate(_ setDate: String) -> String {
-        if let date = AppConfig.setDateFormatter.date(from: setDate) {
-            return AppConfig.displayDateFormatter.string(from: date)
-        }
-        return setDate
     }
 
     private func shortMonthDay(_ setDate: String) -> String {
