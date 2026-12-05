@@ -1,21 +1,24 @@
 // AppConfig.swift
-// 全局常量：只改这里就能换题库地址 / 轮换基准日。
+// 全局常量：只改这里就能换题库地址。
 // 注意：远程题库地址里的仓库名以最终创建的仓库为准，改下面这一处即可。
 
 import Foundation
 
 enum AppConfig {
-    /// 远程题库地址（GitHub raw 直链）。
+    /// 远程题库地址（按序尝试）。
     /// 题库文件在仓库里的位置固定为 Questions/questions.json；
-    /// 以后每天新增题目，只需更新仓库里的这个文件，App 下次启动有网时自动取到，无需重装。
-    static let remoteQuestionsURLString =
-        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json"
+    /// 以后每天新增题目，只需更新仓库里的这个文件，App 下次拉取时自动取到，无需重装。
+    /// 第 1 个是 GitHub raw 直链；第 2 个是 jsDelivr 镜像，仅作回退——
+    /// jsDelivr 有缓存延迟，新题推送后可能要等一段时间才可见；
+    /// 如需固定版本，可把 @main 换成 tag 或 commit。
+    static let remoteQuestionsURLStrings = [
+        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json",
+        "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/questions.json",
+    ]
 
-    static var remoteQuestionsURL: URL? { URL(string: remoteQuestionsURLString) }
-
-    /// 每日轮换的基准日：2026-11-08 是题库第一套的 setDate。
-    /// 今日套数下标 = 距基准日天数 mod 当前题库套数。
-    static let baseSetDateString = "2026-11-08"
+    static var remoteQuestionsURLs: [URL] {
+        remoteQuestionsURLStrings.compactMap(URL.init(string:))
+    }
 
     // MARK: - Moji辞書跳转
 
@@ -69,7 +72,7 @@ enum AppConfig {
     static let setDateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.timeZone = .current                         // 本地时区：与“今天”的本地日历一致
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
