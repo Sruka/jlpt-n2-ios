@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""给 questions.json 的每道题加难度系数 difficulty（1.0–2.0，步长 0.1）。
+"""给一个周文件的每道题加难度系数 difficulty（1.0–2.0，步长 0.1）。
+题库已按周拆分（见 docs/questions-schema.md），每次只对当周文件跑一遍。
 
 规则（写死在这里，保证每次生成新题都用同一标准；见 docs/questions-schema.md）：
 - 基础分（按分组题型难度）：
@@ -13,7 +14,7 @@
 - 上限 2.0（目前最高 1.8）
 
 用法：
-    python3 scripts/assign_difficulty.py Questions/questions.json
+    python3 scripts/assign_difficulty.py Questions/2026/11/week-2026-11-30.json
 幂等：已有的 difficulty 会被同一规则重算覆盖。
 """
 
@@ -66,4 +67,7 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "Questions/questions.json")
+    if len(sys.argv) < 2:
+        print("用法：python3 scripts/assign_difficulty.py Questions/<年>/<月>/week-<周一>.json")
+        sys.exit(2)
+    main(sys.argv[1])
