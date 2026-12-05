@@ -13,6 +13,8 @@
   也可以点「Moji辞書」在 Moji辞書 App 里打开选中的词（未安装时用 Safari 打开 Moji 网页版）；
   点一下已标记的文字可以改样式或取消。标记保存在本机，各处回顾时都会显示。
 - **数据只存本机**：答题记录与标记用 SwiftData 存放在设备上，不上云。
+- **备份**：今日页右上角菜单可导出 / 导入备份（JSON 文件），卸载重装、
+  换手机时用导入恢复；导入只补缺失的记录，不覆盖本机已有数据。
 
 ## 题库：远程更新，不用重装
 
@@ -25,25 +27,34 @@ Questions/questions.json
 - **新增题目**：直接在仓库里更新 `Questions/questions.json`（保持原有结构：
   顶层 `meta` + `questions` 数组，每题有 `id` / `group` / `options` /
   `correctIndex` 等字段），提交到 `main` 分支即可。
-- **App 自动取到**：App 启动时（有网时）在后台拉取这个文件，校验结构通过后
-  缓存到本机并用新题库出题；如果拉取时首页已经渲染完，题库更新后今日题集
-  会自动刷新。不用重装 App，也不用重新打包。
+- **App 自动取到**：App 启动、以及回到前台时（距上次尝试满 6 小时才再拉）
+  在后台拉取这个文件，校验结构通过且套数不少于当前题库时才缓存到本机并
+  用新题库出题；如果拉取时首页已经渲染完，题库更新后今日题集会自动刷新。
+  拉取有 10 秒超时，GitHub raw 直链不通时自动试 jsDelivr 镜像。
+  不用重装 App，也不用重新打包。
 - **离线兜底**：拉取失败或没网时，先用上次缓存的远程题库（如果有），再没有就
   用 App 内置的题库（打包时一并带进去的 `Questions/questions.json`）。
   整个过程静默进行，不阻塞界面、不弹失败提示。
-- **轮换不变**：按 `setDate` 分组，基准日 2026-11-08，
-  今日套数下标 = 距基准日天数 mod 当前题库套数。远程题库以后套数变多时，
-  按新套数取模即可，旧题的答题记录与标记按题号保留。
+- **今日选套**：按日期选——优先当天日期的套；当天没有新题时，补做日期早于
+  今天、且还没做完的最早一套；都没有时今日页会提示「今天没有新题」并可去
+  复习错题。历史里没做完的套点开可直接补做。
+- **校验**：拉取到的题库要过 `BankValidator` 检查（题号唯一、每套 10 题、
+  答案文本与选项一致等），不通过不应用；推送前请先跑
+  `python3 scripts/validate_questions.py Questions/questions.json`，
+  详见 `docs/questions-schema.md`。
 
 ### 改远程题库地址
 
 远程地址只有一个地方定义，改一处即可：
 
-`JLPTN2Practice/Config.swift` → `AppConfig.remoteQuestionsURLString`
+`JLPTN2Practice/Config.swift` → `AppConfig.remoteQuestionsURLStrings`
+（按序尝试的地址数组：第 1 个是 GitHub raw 直链，第 2 个是 jsDelivr 镜像）
 
 ```swift
-static let remoteQuestionsURLString =
-    "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json"
+static let remoteQuestionsURLStrings = [
+    "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json",
+    "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/questions.json",
+]
 ```
 
 仓库名以最终创建的为准：如果仓库名或分支名变了，把上面这行里的
@@ -69,8 +80,8 @@ git push -u origin main
 
 ### 2. 触发构建
 
-- 推送到 `main` 分支会自动触发；
-- 或在仓库页面点 **Actions → Build unsigned IPA → Run workflow** 手动触发。
+在仓库页面点 **Actions → Build unsigned IPA → Run workflow** 手动触发。
+推送代码到 `main` 分支不会自动构建（push 触发已暂停）。
 
 构建在 `macos-26` runner 上用当前 Xcode 编译 Release 版，
 不签名（`CODE_SIGNING_ALLOWED=NO`，不需要开发者账号和证书）。
@@ -91,29 +102,49 @@ IPA 是未签名的，需要用自己的免费 Apple ID 重签名后安装：
    免费 Apple ID 的签名有效期为 7 天，到期前在 SideStore 里刷新即可；
    App 的答题记录与标记保存在本机，刷新签名不会丢失。
 
+## 备份与恢复
+
+今日页右上角菜单 → **导出备份**：把全部答题记录与标记存成一个 JSON 文件
+（默认文件名 `JLPT-N2-备份-YYYY-MM-DD.json`），用文件 App / 隔空投送等
+方式自己保存好。**导入备份**：选之前导出的 JSON 文件导入；导入只补
+缺失的记录，不会覆盖本机已有的数据；文件损坏或格式不对时会弹提示。
+
+免费 Apple ID + SideStore 重签：刷新签名不会丢数据，但卸载重装、换手机
+会丢全部本机记录，记得定期导出一份。
+
 ## 本地开发
 
 - Xcode 26+，iOS 26.0+，Swift 5。
 - 打开 `JLPTN2Practice.xcodeproj`，选 `JLPTN2Practice` scheme，
   用真机或模拟器运行即可。
 - 零外部依赖，没有 SPM 包。
+- **改 SwiftData 模型之前**：先加 `VersionedSchema` + `SchemaMigrationPlan`
+  （目前容器创建失败会直接崩溃）；新增的可选字段可走轻量迁移。
+- 单元测试在 `Tests/JLPTN2PracticeTests.swift`，工程里还没有测试 target，
+  需在 Xcode 里新建 Unit Testing Bundle target 后再把该文件加进去。
+
+## 题库来源
+
+`Questions/questions.json` 里的题目是为本 App 编写的原创练习题，
+不是官方真题或教材原文。代码用 MIT 协议开源（见 `LICENSE`），
+题库内容不在该协议范围内，如需转载或商用请先联系作者。
 
 ## 工程结构
 
 ```
 JLPTN2Practice.xcodeproj/      Xcode 工程（scheme：JLPTN2Practice）
 JLPTN2Practice/
-  JLPTN2PracticeApp.swift      入口（SwiftData 容器）
-  Config.swift                 远程题库 URL、轮换基准日等常量（只改这里）
+  JLPTN2PracticeApp.swift      入口（SwiftData 容器、前台刷新）
+  Config.swift                 远程题库 URL（多源）、日期格式等常量（只改这里）
   Info.plist                   Bundle ID / 显示名等
   Assets.xcassets/             App 图标、主题色
   Models/
     Question.swift             题库数据模型、类别 A–F
-    BankStore.swift            题库加载：内置 → 缓存 → 远程拉取 + 校验
-    Persistence.swift          SwiftData 模型（答题记录、标记）与统计
+    BankStore.swift            题库加载：内置 → 缓存 → 远程拉取 + 校验 + 断路器
+    Persistence.swift          SwiftData 模型（答题记录、标记）与统计、备份导出/导入
   Views/
     ContentView.swift          TabView（今日 / 错题）
-    HomeView.swift             今日卡片、统计、历史记录
+    HomeView.swift             今日卡片、统计、历史记录、备份菜单
     PracticeView.swift         练习页（一次一题）
     QuestionCardView.swift     题目卡片（文章、题干、选项、解析）
     ResultsView.swift          结果页与错题回顾
@@ -121,8 +152,17 @@ JLPTN2Practice/
     MistakesView.swift         错题列表与详情
     MarkableTextView.swift     UITextView 原生选词 + 高亮/划线工具栏
 Questions/
-  questions.json               内置题库（270 题，27 套），同时也是远程题库的源文件
-.github/workflows/build-ipa.yml  GitHub Actions：构建未签名 IPA
+  questions.json               内置题库（每日 10 题，按日期成套），同时也是远程题库的源文件
+scripts/
+  validate_questions.py        题库校验脚本（推送前跑一遍）
+docs/
+  questions-schema.md          questions.json 的字段与校验规则
+.github/workflows/
+  build-ipa.yml                GitHub Actions：构建未签名 IPA（仅手动触发）
+  validate-questions.yml       GitHub Actions：题库变动时自动校验
+Tests/
+  JLPTN2PracticeTests.swift    单元测试（需另建测试 target，见上）
+LICENSE                        代码 MIT 协议（题库内容不在此协议内）
 ```
 
 - Bundle ID：`com.runatsu.jlpt-n2-practice`
