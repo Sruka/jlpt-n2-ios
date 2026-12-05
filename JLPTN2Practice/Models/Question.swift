@@ -63,6 +63,8 @@ struct Question: Decodable, Identifiable, Hashable {
     let correctIndex: Int        // 0-based
     let answerText: String
     let explanation: String      // 中文解析
+    let difficulty: Double?      // 难度系数（1.0–2.0，见 scripts/assign_difficulty.py）；
+                                 // 缺失时按分组权重兜底（兼容旧缓存题库）
     let passage: String?         // E / F 有：文章或通知正文
     let question: String?        // E / F 有：问题句
     let instruction: String?     // E 有：导入语
