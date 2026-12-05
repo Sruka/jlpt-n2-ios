@@ -42,7 +42,6 @@ struct QuestionCardView: View {
                     explanation
                 }
             }
-            usageNote
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))
@@ -178,12 +177,9 @@ struct QuestionCardView: View {
     // MARK: - 反馈与解析
 
     private func feedback(answer: AnswerRecord) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: answer.isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
-            Text(answer.isCorrect
-                 ? "○ 答对了"
-                 : "× 答错了，正确答案是第 \(question.correctIndex + 1) 项")
-        }
+        Text(answer.isCorrect
+             ? "○ 答对了"
+             : "× 答错了，正确答案是第 \(question.correctIndex + 1) 项")
         .font(.headline)
         .foregroundStyle(answer.isCorrect ? .green : .red)
         .accessibilityLabel(answer.isCorrect ? "答对了" : "答错了，正确答案是第 \(question.correctIndex + 1) 项")
@@ -197,13 +193,5 @@ struct QuestionCardView: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    private var usageNote: some View {
-        Text(interactive
-             ? "双击选中文字可以加黄色高亮或红色划线，也可以在 Moji辞書中打开选中的词；点一下已标记的文字可以改样式或取消。"
-             : "黄色高亮与红色划线为你的标记。")
-            .font(.footnote)
-            .foregroundStyle(.tertiary)
     }
 }
