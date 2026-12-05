@@ -85,9 +85,22 @@ final class BankStore: ObservableObject {
         await refreshFromRemote()
     }
 
+    /// 手动同步的结果（供“我的”页的同步按钮显示）。
+    enum SyncResult {
+        case updated(sets: Int, questions: Int)  // 拉到了新题库并已应用
+        case unchanged                            // 远程题库与当前一致，无需更新
+        case failed                               // 全部源都失败 / 校验失败 / 题库缩水
+    }
+
     /// 拉取远程题库：按 AppConfig.remoteQuestionsURLs 的顺序逐个尝试，
     /// 某源网络失败 / 非 2xx / 解析失败时换下一个源；校验失败或题库缩水时直接停下。
-    func refreshFromRemote() async {
+    /// 返回本次同步的结果（refreshIfStale 调用时忽略返回值）。
+    @discardableResult
+    func refreshFromRemote() async -> SyncResult {
+        let cachedData: Data? = {
+            guard let url = Self.cacheURL else { return nil }
+            return try? Data(contentsOf: url)
+        }()
         for url in AppConfig.remoteQuestionsURLs {
             do {
                 let (data, response) = try await Self.session.data(from: url)
@@ -96,18 +109,26 @@ final class BankStore: ObservableObject {
                     continue // 换下一个源
                 }
                 let decoded = try JSONDecoder().decode(QuestionBank.self, from: data)
-                guard BankValidator.isValid(decoded) else { return }
-                guard decoded.sets.count >= bank.sets.count else { return } // 误推送导致题库变少时拒绝
+                guard BankValidator.isValid(decoded) else { return .failed }
+                guard decoded.sets.count >= bank.sets.count else { return .failed } // 误推送导致题库变少时拒绝
+                let unchanged = (cachedData == data)
+                    || (cachedData == nil
+                        && decoded.sets.count == bank.sets.count
+                        && decoded.questions.count == bank.questions.count)
                 Self.saveCache(data)
                 self.bank = decoded
                 self.source = .remote
                 // 最后一行：标记“刚应用了远程题库”，撑到健康才由 markHealthy() 清除。
                 UserDefaults.standard.set(true, forKey: Self.pendingKey)
-                return
+                if unchanged {
+                    return .unchanged
+                }
+                return .updated(sets: decoded.sets.count, questions: decoded.questions.count)
             } catch {
                 continue // 网络失败 / 解析失败：换下一个源；都失败则静默兜底
             }
         }
+        return .failed
     }
 
     // MARK: - 内置题库与缓存
