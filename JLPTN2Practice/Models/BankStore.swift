@@ -6,7 +6,7 @@
 import Foundation
 
 enum BankSource: Equatable {
-    /// 打包进 App 的 Questions/questions.json。
+    /// 打包进 App 的 Questions/ 文件夹（manifest + 各周文件）。
     case bundled
     /// 上次成功拉取后缓存在 Application Support 的远程题库。
     case cached
@@ -92,8 +92,10 @@ final class BankStore: ObservableObject {
         case failed                               // 全部源都失败 / 校验失败 / 题库缩水
     }
 
-    /// 拉取远程题库：按 AppConfig.remoteQuestionsURLs 的顺序逐个尝试，
-    /// 某源网络失败 / 非 2xx / 解析失败时换下一个源；校验失败或题库缩水时直接停下。
+    /// 拉取远程题库：先拉 manifest，再并行拉各周文件合并。
+    /// 按 AppConfig.remoteManifestURLs 的顺序逐个尝试（GitHub raw → jsDelivr），
+    /// 某源 manifest 失败 / 任一周文件失败 / 解析失败时换下一个源；
+    /// 校验失败或题库缩水时直接停下。
     /// 返回本次同步的结果（refreshIfStale 调用时忽略返回值）。
     @discardableResult
     func refreshFromRemote() async -> SyncResult {
@@ -101,42 +103,82 @@ final class BankStore: ObservableObject {
             guard let url = Self.cacheURL else { return nil }
             return try? Data(contentsOf: url)
         }()
-        for url in AppConfig.remoteQuestionsURLs {
+        for manifestURL in AppConfig.remoteManifestURLs {
             do {
-                let (data, response) = try await Self.session.data(from: url)
-                guard let http = response as? HTTPURLResponse,
-                      (200..<300).contains(http.statusCode) else {
-                    continue // 换下一个源
-                }
-                let decoded = try JSONDecoder().decode(QuestionBank.self, from: data)
-                guard BankValidator.isValid(decoded) else { return .failed }
-                guard decoded.sets.count >= bank.sets.count else { return .failed } // 误推送导致题库变少时拒绝
-                let unchanged = (cachedData == data)
-                    || (cachedData == nil
-                        && decoded.sets.count == bank.sets.count
-                        && decoded.questions.count == bank.questions.count)
-                Self.saveCache(data)
-                self.bank = decoded
+                let merged = try await Self.fetchRemoteBank(manifestURL: manifestURL)
+                guard BankValidator.isValid(merged) else { return .failed }
+                guard merged.sets.count >= bank.sets.count else { return .failed } // 误推送导致题库变少时拒绝
+                // 缓存存合并后的题库（编码后写 questions-remote.json）；
+                // 与缓存字节一致即为“已是最新”（含题目修正后题数不变的情况）。
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                let encoded = try encoder.encode(merged)
+                let unchanged = (cachedData == encoded)
+                Self.saveCache(encoded)
+                self.bank = merged
                 self.source = .remote
                 // 最后一行：标记“刚应用了远程题库”，撑到健康才由 markHealthy() 清除。
                 UserDefaults.standard.set(true, forKey: Self.pendingKey)
                 if unchanged {
                     return .unchanged
                 }
-                return .updated(sets: decoded.sets.count, questions: decoded.questions.count)
+                return .updated(sets: merged.sets.count, questions: merged.questions.count)
             } catch {
-                continue // 网络失败 / 解析失败：换下一个源；都失败则静默兜底
+                continue // 该源失败：换下一个源；都失败则静默兜底
             }
         }
         return .failed
     }
 
+    /// 从一个 manifest 源拉取并合并全部周文件（任一文件失败即整体失败）。
+    private static func fetchRemoteBank(manifestURL: URL) async throws -> QuestionBank {
+        let (manifestData, manifestResponse) = try await Self.session.data(from: manifestURL)
+        guard let http = manifestResponse as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        let manifest = try JSONDecoder().decode(BankManifest.self, from: manifestData)
+        guard !manifest.files.isEmpty else { throw URLError(.badServerResponse) }
+        let allQuestions = try await withThrowingTaskGroup(of: [Question].self) { group in
+            for file in manifest.files {
+                guard let url = AppConfig.weeklyFileURL(relativePath: file, baseManifestURL: manifestURL) else {
+                    throw URLError(.badURL) // 路径拼不出来是数据错误，整个源作废，换下一个源
+                }
+                group.addTask {
+                    let (data, response) = try await Self.session.data(from: url)
+                    guard let http = response as? HTTPURLResponse,
+                          (200..<300).contains(http.statusCode) else {
+                        throw URLError(.badServerResponse)
+                    }
+                    return try JSONDecoder().decode(QuestionBank.self, from: data).questions
+                }
+            }
+            var merged: [Question] = []
+            for try await questions in group {
+                merged.append(contentsOf: questions)
+            }
+            return merged
+        }
+        return QuestionBank(meta: .mergedMeta(questions: allQuestions), questions: allQuestions)
+    }
+
     // MARK: - 内置题库与缓存
 
+    /// 内置题库：读包内 Questions/ 文件夹的 manifest + 各周文件，合并后返回。
     private static func loadBundled() -> QuestionBank? {
-        guard let url = Bundle.main.url(forResource: "questions", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(QuestionBank.self, from: data)
+        guard let questionsDir = Bundle.main.resourceURL?.appendingPathComponent("Questions"),
+              let manifestData = try? Data(contentsOf: questionsDir.appendingPathComponent("manifest.json")),
+              let manifest = try? JSONDecoder().decode(BankManifest.self, from: manifestData)
+        else { return nil }
+        var allQuestions: [Question] = []
+        for file in manifest.files {
+            guard let data = try? Data(contentsOf: questionsDir.appendingPathComponent(file)),
+                  let bank = try? JSONDecoder().decode(QuestionBank.self, from: data)
+            else { return nil }
+            allQuestions.append(contentsOf: bank.questions)
+        }
+        guard !allQuestions.isEmpty else { return nil }
+        return QuestionBank(meta: .mergedMeta(questions: allQuestions), questions: allQuestions)
     }
 
     static var cacheURL: URL? {
