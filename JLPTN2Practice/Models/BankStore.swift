@@ -1,5 +1,5 @@
 // BankStore.swift
-// 题库加载：内置 → 缓存的远程题库 → 启动时异步拉取远程题库。
+// 题库加载：内置 → 缓存的远程题库 → 启动 / 回到前台时异步拉取远程题库。
 // 拉取失败或无网时静默兜底，不阻塞界面、不弹提示；
 // 拉取成功且校验通过后，@Published 的 bank 会更新，首页今日题集自动刷新。
 
@@ -22,12 +22,45 @@ enum BankSource: Equatable {
     }
 }
 
+/// 今日题集选择：按日期选，不再用取模（取模会在题库日期缺口时整体错位）。
+enum TodayPicker {
+    /// 优先：setDate == 今天
+    /// 其次：补做——日期早于今天、且还没做完的最早一套
+    /// 都没有：返回 nil（题库没有今天的新题）
+    static func pick(sets: [DailySet], answeredIDs: Set<String>, todayKey: String) -> DailySet? {
+        if let exact = sets.first(where: { $0.setDate == todayKey }) { return exact }
+        return sets.first { set in
+            set.setDate < todayKey && !set.questions.allSatisfy { answeredIDs.contains($0.id) }
+        }
+    }
+}
+
 @MainActor
 final class BankStore: ObservableObject {
     @Published private(set) var bank: QuestionBank
     @Published private(set) var source: BankSource
 
+    /// 崩溃循环断路器：应用远程题库后若没撑到“健康”就退出，
+    /// 下次启动丢弃缓存，避免坏题库导致每次启动都崩。
+    private static let pendingKey = "bank.remoteApplyPending"
+
+    /// 远程拉取专用 session：10 秒超时，缓存按需 revalidate。
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 10
+        config.requestCachePolicy = .reloadRevalidatingCacheData
+        return URLSession(configuration: config)
+    }()
+
+    /// 上次尝试拉取远程题库的时间（用于前台刷新节流）。
+    private var lastAttempt: Date?
+
     init() {
+        // 断路器：上次应用远程题库后没撑到“健康”，先丢弃缓存再走正常流程。
+        if UserDefaults.standard.bool(forKey: Self.pendingKey) {
+            if let url = Self.cacheURL { try? FileManager.default.removeItem(at: url) }
+            UserDefaults.standard.set(false, forKey: Self.pendingKey)
+        }
         // 1. 先用内置题库，保证界面立刻可用。
         self.bank = Self.loadBundled() ?? .empty
         self.source = .bundled
@@ -36,40 +69,44 @@ final class BankStore: ObservableObject {
             self.bank = cached
             self.source = .cached
         }
-        // 3. 启动时异步拉取最新远程题库，不阻塞界面。
-        Task { await refreshFromRemote() }
+        // 3. 远程拉取不在 init 里做：App 回到前台（启动时也会触发一次）
+        //    时由 refreshIfStale() 调用。
     }
 
-    /// 今日题集：按 setDate 分组，基准日 2026-11-08，
-    /// 下标 = 距基准日天数 mod 当前题库套数（远程题库套数变多时按新套数取模）。
-    var todaySet: DailySet? {
-        let sets = bank.sets
-        guard !sets.isEmpty else { return nil }
-        let today = Calendar.current.startOfDay(for: Date())
-        guard let base = AppConfig.setDateFormatter.date(from: AppConfig.baseSetDateString) else {
-            return sets.first
-        }
-        let baseDay = Calendar.current.startOfDay(for: base)
-        let days = Calendar.current.dateComponents([.day], from: baseDay, to: today).day ?? 0
-        let index = ((days % sets.count) + sets.count) % sets.count
-        return sets[index]
+    /// 应用已健康运行：清除断路器标记。HomeView 在出现 3 秒后调用。
+    func markHealthy() {
+        UserDefaults.standard.set(false, forKey: Self.pendingKey)
     }
 
-    /// 手动刷新远程题库（目前仅启动时自动调用一次；以后可在设置里加按钮）。
+    /// 回到前台时刷新远程题库，距上次尝试不足 minInterval 时跳过。
+    func refreshIfStale(minInterval: TimeInterval = 6 * 3600) async {
+        if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return }
+        lastAttempt = Date()
+        await refreshFromRemote()
+    }
+
+    /// 拉取远程题库：按 AppConfig.remoteQuestionsURLs 的顺序逐个尝试，
+    /// 某源网络失败 / 非 2xx / 解析失败时换下一个源；校验失败或题库缩水时直接停下。
     func refreshFromRemote() async {
-        guard let url = AppConfig.remoteQuestionsURL else { return }
-        do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                return // 静默兜底：保留当前题库
+        for url in AppConfig.remoteQuestionsURLs {
+            do {
+                let (data, response) = try await Self.session.data(from: url)
+                guard let http = response as? HTTPURLResponse,
+                      (200..<300).contains(http.statusCode) else {
+                    continue // 换下一个源
+                }
+                let decoded = try JSONDecoder().decode(QuestionBank.self, from: data)
+                guard BankValidator.isValid(decoded) else { return }
+                guard decoded.sets.count >= bank.sets.count else { return } // 误推送导致题库变少时拒绝
+                Self.saveCache(data)
+                self.bank = decoded
+                self.source = .remote
+                // 最后一行：标记“刚应用了远程题库”，撑到健康才由 markHealthy() 清除。
+                UserDefaults.standard.set(true, forKey: Self.pendingKey)
+                return
+            } catch {
+                continue // 网络失败 / 解析失败：换下一个源；都失败则静默兜底
             }
-            let decoded = try JSONDecoder().decode(QuestionBank.self, from: data)
-            guard BankValidator.isValid(decoded) else { return }
-            Self.saveCache(data)
-            self.bank = decoded
-            self.source = .remote
-        } catch {
-            // 网络失败 / 解析失败：静默兜底，不弹提示
         }
     }
 
@@ -101,23 +138,31 @@ final class BankStore: ObservableObject {
 }
 
 /// 远程题库结构校验：与内置题库一致才算通过。
-/// 要求：meta 存在；questions 非空；每题有 id / group / options / correctIndex 等，
-/// options 恰好 4 项，correctIndex 在范围内，题干非空；至少能分出 1 套。
+/// 要求：meta 存在；questions 非空；每题 id 唯一、group 在 A–F、
+/// groupName / 题干 / 答案文本 / 解析 / setDate 非空、options 恰好 4 项、
+/// correctIndex 在范围内、answerText 与 options[correctIndex] 一致（去空白后）、
+/// setDate 能解析；至少能分出 1 套，且每套恰好 10 题。
 enum BankValidator {
     static func isValid(_ bank: QuestionBank) -> Bool {
         guard bank.meta != nil, !bank.questions.isEmpty else { return false }
+        var seen = Set<String>()
         for q in bank.questions {
-            guard !q.id.isEmpty,
+            guard seen.insert(q.id).inserted,                       // id 唯一
+                  !q.id.isEmpty,
                   ["A", "B", "C", "D", "E", "F"].contains(q.group),
                   !q.groupName.isEmpty,
                   !q.stem.isEmpty,
                   q.options.count == 4,
                   (0..<4).contains(q.correctIndex),
+                  q.options[q.correctIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+                      == q.answerText.trimmingCharacters(in: .whitespacesAndNewlines),
                   !q.answerText.isEmpty,
+                  !q.explanation.isEmpty,
                   !q.setDate.isEmpty,
                   AppConfig.setDateFormatter.date(from: q.setDate) != nil
             else { return false }
         }
-        return !bank.sets.isEmpty
+        guard !bank.sets.isEmpty else { return false }
+        return bank.sets.allSatisfy { $0.questions.count == 10 }    // 每套 10 题
     }
 }
