@@ -1,0 +1,12 @@
+name: Validate questions
+on:
+  push:
+    paths: ['Questions/**', 'scripts/validate_questions.py']
+  pull_request:
+    paths: ['Questions/**']
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/validate_questions.py Questions/questions.json
