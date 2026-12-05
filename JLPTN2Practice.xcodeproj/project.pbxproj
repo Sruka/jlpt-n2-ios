@@ -23,7 +23,7 @@
 		80B77D742083D33FFF51A315 /* Views/ResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62359FF398F818E8A37A6BFA /* Views/ResultsView.swift */; };
 		CBD4511E11E3481E8D041D7F /* Views/PastPapersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AECC5F9F9346E6A94CFC4C /* Views/PastPapersView.swift */; };
 		90343180422A498BBEA13AE6 /* Views/ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */; };
-		F79FD4BC60DCAF41AF945E86 /* questions.json in Resources */ = {isa = PBXBuildFile; fileRef = C7C3476A815940C268FF55B4 /* questions.json */; };
+		F79FD4BC60DCAF41AF945E86 /* Questions in Resources */ = {isa = PBXBuildFile; fileRef = C7C3476A815940C268FF55B4 /* Questions */; };
 		DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31622F5DB5AF44890238D799 /* Assets.xcassets */; };
 		528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */; };
 		2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */; };
@@ -48,7 +48,7 @@
 		F5AECC5F9F9346E6A94CFC4C /* Views/PastPapersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastPapersView.swift; sourceTree = "<group>"; };
 		CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		06CABE0B2A16903D10B9D8EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		C7C3476A815940C268FF55B4 /* questions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = questions.json; sourceTree = "<group>"; };
+		C7C3476A815940C268FF55B4 /* Questions */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Questions; sourceTree = "<group>"; };
 		BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-Regular.ttf; sourceTree = "<group>"; };
 		9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-SemiBold.ttf; sourceTree = "<group>"; };
 		31622F5DB5AF44890238D799 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -62,7 +62,7 @@
 /* Begin PBXGroup section */
 		B9340614599AB78F485950C7 = {isa = PBXGroup; children = (
 				82CF2A43A7100F086D7FCFDD /* JLPTN2Practice */,
-				D9FB403AD71C889E349B66B5 /* Questions */,
+				C7C3476A815940C268FF55B4 /* Questions */,
 				547D009064F7C3F13BEF3460 /* Products */,
 		); sourceTree = "<group>"; };
 		82CF2A43A7100F086D7FCFDD /* JLPTN2Practice */ = {isa = PBXGroup; children = (
@@ -92,9 +92,6 @@
 				F5AECC5F9F9346E6A94CFC4C /* PastPapersView.swift */,
 				CAA1E5A70B2B471F9CE1405F /* ProfileView.swift */,
 		); path = Views; sourceTree = "<group>"; };
-		D9FB403AD71C889E349B66B5 /* Questions */ = {isa = PBXGroup; children = (
-				C7C3476A815940C268FF55B4 /* questions.json */,
-		); path = Questions; sourceTree = "<group>"; };
 		98E1E156C5164FC7BD048151 /* Fonts */ = {isa = PBXGroup; children = (
 				BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */,
 				9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */,
@@ -122,7 +119,7 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		285BB1C1430063331E9F5DD0 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
-				F79FD4BC60DCAF41AF945E86 /* questions.json in Resources */,
+				F79FD4BC60DCAF41AF945E86 /* Questions in Resources */,
 				528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */,
 				2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */,
 				DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */,
