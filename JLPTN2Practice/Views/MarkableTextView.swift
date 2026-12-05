@@ -1,0 +1,337 @@
+// MarkableTextView.swift
+// 可标记文本：UITextView 原生选词（双击选词、拖动手柄扩展，日文按原生 tokenizer 分词），
+// 不用自定义扩展按钮。选中后在选区上方弹出小工具栏：高亮 / 划线 / ✕；
+// 点一下已标记的文字弹出：改成划线（或改成高亮）/ 取消标记 / ✕。
+// 系统复制/粘贴菜单一律屏蔽。标记按 UTF-16 字符偏移保存，同种重叠合并，
+// 高亮（黄底）与划线（红线）可叠加在同一段文字上。
+
+import SwiftUI
+import UIKit
+
+// MARK: - SwiftUI 包装
+
+struct MarkableTextView: UIViewRepresentable {
+    let text: String
+    let font: UIFont
+    let marks: [TextMark]
+    var interactive: Bool = true
+    var onMarksChanged: (([TextMark]) -> Void)?
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MarkableTextViewInternal {
+        let textView = MarkableTextViewInternal()
+        textView.backgroundColor = .clear
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isScrollEnabled = false
+        textView.textContainerInset = .zero
+        textView.textContainer.lineFragmentPadding = 0
+        textView.delegate = context.coordinator
+        context.coordinator.textView = textView
+        return textView
+    }
+
+    func updateUIView(_ uiView: MarkableTextViewInternal, context: Context) {
+        uiView.onMarksChanged = onMarksChanged
+        uiView.apply(text: text, font: font, marks: marks, interactive: interactive)
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        weak var textView: MarkableTextViewInternal?
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard let internalView = textView as? MarkableTextViewInternal,
+                  !internalView.suppressSelectionHandling,
+                  internalView.interactive
+            else { return }
+            let selection = textView.selectedRange
+            if selection.length > 0 {
+                internalView.showSelectionToolbar()
+            } else if let mark = internalView.mark(at: selection.location) {
+                internalView.showMarkToolbar(for: mark)
+            } else {
+                internalView.hideToolbar()
+            }
+        }
+    }
+}
+
+// MARK: - 字体 / 颜色辅助
+
+extension UIFont {
+    /// 题干字体：Body 字号 + 粗体（跟随 Dynamic Type）。
+    static var questionStem: UIFont {
+        let base = UIFont.preferredFont(forTextStyle: .body)
+        guard let descriptor = base.fontDescriptor.withSymbolicTraits(.traitBold) else {
+            return base
+        }
+        return UIFont(descriptor: descriptor, size: 0)
+    }
+
+    /// 文章 / 通知字体：Body 字号、常规粗细。
+    static var questionPassage: UIFont {
+        UIFont.preferredFont(forTextStyle: .body)
+    }
+}
+
+extension UIColor {
+    /// 高亮底色：黄色半透明，深色模式下稍浓，保证两种模式都清晰。
+    static var markHighlight: UIColor {
+        UIColor { trait in
+            trait.userInterfaceStyle == .dark
+                ? UIColor.systemYellow.withAlphaComponent(0.45)
+                : UIColor.systemYellow.withAlphaComponent(0.35)
+        }
+    }
+}
+
+extension TextMark {
+    /// 把新标记并入已有列表：同种重叠（含相邻）合并成一段；不同种保留叠加。
+    static func merging(_ newMark: TextMark, into marks: [TextMark]) -> [TextMark] {
+        var merged = newMark
+        var kept: [TextMark] = []
+        for mark in marks {
+            if mark.kind == newMark.kind,
+               mark.start <= merged.end, mark.end >= merged.start {
+                merged = TextMark(
+                    start: min(mark.start, merged.start),
+                    end: max(mark.end, merged.end),
+                    kind: merged.kind)
+            } else {
+                kept.append(mark)
+            }
+        }
+        kept.append(merged)
+        return kept.sorted { $0.start < $1.start }
+    }
+}
+
+// MARK: - UITextView 子类
+
+final class MarkableTextViewInternal: UITextView {
+    var onMarksChanged: (([TextMark]) -> Void)?
+    var interactive = true
+    var suppressSelectionHandling = false
+
+    private(set) var currentMarks: [TextMark] = []
+    private var currentText = ""
+    private var currentFont: UIFont = .questionPassage
+    private var lastSignature = ""
+
+    private var toolbarView: UIView?
+    private var toolbarStack: UIStackView?
+
+    // 屏蔽系统复制 / 粘贴 / 查找等菜单（返回 false → 菜单无可用项，不弹出）。
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        false
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory
+            != traitCollection.preferredContentSizeCategory
+            || previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            lastSignature = "" // 强制重建属性文本（字号 / 深浅色变化）
+            applyCurrentAttributes()
+        }
+    }
+
+    // MARK: 内容应用
+
+    func apply(text: String, font: UIFont, marks: [TextMark], interactive: Bool) {
+        self.interactive = interactive
+        self.isSelectable = interactive
+        let signature = [
+            text,
+            marks.map { "\($0.start)-\($0.end)-\($0.kind.rawValue)" }.joined(separator: ","),
+            font.fontName,
+            String(format: "%.1f", font.pointSize),
+        ].joined(separator: "|")
+        guard signature != lastSignature else { return }
+        lastSignature = signature
+        currentText = text
+        currentFont = font
+        currentMarks = marks
+        if !interactive { hideToolbar() }
+        applyCurrentAttributes()
+    }
+
+    private func applyCurrentAttributes() {
+        let previousSelection = selectedRange
+        suppressSelectionHandling = true
+        attributedText = buildAttributedString()
+        let length = (currentText as NSString).length
+        if previousSelection.location <= length {
+            selectedRange = NSRange(
+                location: previousSelection.location,
+                length: min(previousSelection.length, length - previousSelection.location))
+        }
+        suppressSelectionHandling = false
+    }
+
+    private func buildAttributedString() -> NSAttributedString {
+        let base: [NSAttributedString.Key: Any] = [
+            .font: currentFont,
+            .foregroundColor: UIColor.label,
+        ]
+        let result = NSMutableAttributedString(string: currentText, attributes: base)
+        let nsLength = (currentText as NSString).length
+        for mark in currentMarks {
+            let range = NSRange(location: mark.start, length: mark.end - mark.start)
+            guard range.location >= 0, range.length > 0, NSMaxRange(range) <= nsLength else {
+                continue
+            }
+            switch mark.kind {
+            case .highlight:
+                result.addAttribute(.backgroundColor, value: UIColor.markHighlight, range: range)
+            case .underline:
+                result.addAttribute(
+                    .underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+                result.addAttribute(.underlineColor, value: UIColor.systemRed, range: range)
+            }
+        }
+        return result
+    }
+
+    func mark(at location: Int) -> TextMark? {
+        currentMarks.first { location >= $0.start && location < $0.end }
+    }
+
+    // MARK: - 浮动工具栏
+
+    func showSelectionToolbar() {
+        guard let range = selectedTextRange else { return }
+        let anchor = firstRect(for: range)
+        presentToolbar(buttons: [
+            ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
+            ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
+            ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+            ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
+        ], anchor: anchor)
+    }
+
+    func showMarkToolbar(for mark: TextMark) {
+        let toggleTitle = mark.kind == .highlight ? "改成划线" : "改成高亮"
+        guard let position = position(from: beginningOfDocument, offset: mark.start) else { return }
+        let anchor = caretRect(for: position)
+        presentToolbar(buttons: [
+            (toggleTitle, { [weak self] in self?.toggleMarkKind(mark) }),
+            ("取消标记", { [weak self] in self?.removeMark(mark) }),
+            ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
+        ], anchor: anchor)
+    }
+
+    func hideToolbar() {
+        toolbarView?.isHidden = true
+    }
+
+    private func presentToolbar(
+        buttons: [(String, () -> Void)], anchor: CGRect
+    ) {
+        if toolbarView == nil {
+            let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            blur.layer.cornerRadius = 12
+            blur.clipsToBounds = true
+            blur.layer.borderColor = UIColor.separator.cgColor
+            blur.layer.borderWidth = 0.5
+            let stack = UIStackView()
+            stack.axis = .horizontal
+            stack.distribution = .fillEqually
+            stack.spacing = 2
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            blur.contentView.addSubview(stack)
+            NSLayoutConstraint.activate([
+                stack.leadingAnchor.constraint(equalTo: blur.contentView.leadingAnchor, constant: 4),
+                stack.trailingAnchor.constraint(equalTo: blur.contentView.trailingAnchor, constant: -4),
+                stack.topAnchor.constraint(equalTo: blur.contentView.topAnchor, constant: 2),
+                stack.bottomAnchor.constraint(equalTo: blur.contentView.bottomAnchor, constant: -2),
+            ])
+            toolbarStack = stack
+            toolbarView = blur
+            addSubview(blur)
+        }
+        guard let toolbarView, let stack = toolbarStack else { return }
+        for view in stack.arrangedSubviews { stack.removeArrangedSubview(view); view.removeFromSuperview() }
+        for (title, action) in buttons {
+            let button = UIButton(type: .system)
+            button.setTitle(title, for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+            button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+            button.setContentHuggingPriority(.required, for: .horizontal)
+            stack.addArrangedSubview(button)
+        }
+        // 位置：选区上方；上方空间不足时放下方；横向夹在文本框内。
+        // 宽度按按钮数算（每个约 84pt，3 个按钮时仍是原来的 252pt），不超过文本框宽度。
+        let width: CGFloat = min(CGFloat(buttons.count) * 84, bounds.width - 8)
+        let height: CGFloat = 44
+        var x = anchor.midX - width / 2
+        x = max(4, min(x, bounds.width - width - 4))
+        var y = anchor.minY - height - 8
+        if y < 4 { y = anchor.maxY + 8 }
+        toolbarView.frame = CGRect(x: x, y: y, width: width, height: height)
+        toolbarView.isHidden = false
+        bringSubviewToFront(toolbarView)
+    }
+
+    // MARK: - 标记操作
+
+    private func applyMark(kind: TextMark.Kind) {
+        let selection = selectedRange
+        guard selection.length > 0 else { return }
+        let newMark = TextMark(
+            start: selection.location,
+            end: selection.location + selection.length,
+            kind: kind)
+        currentMarks = TextMark.merging(newMark, into: currentMarks)
+        lastSignature = ""
+        onMarksChanged?(currentMarks)
+        applyCurrentAttributes()
+        dismissToolbarAndSelection()
+    }
+
+    private func toggleMarkKind(_ mark: TextMark) {
+        let others = currentMarks.filter { $0 != mark }
+        let changed = TextMark(
+            start: mark.start, end: mark.end,
+            kind: mark.kind == .highlight ? .underline : .highlight)
+        currentMarks = TextMark.merging(changed, into: others)
+        lastSignature = ""
+        onMarksChanged?(currentMarks)
+        applyCurrentAttributes()
+        dismissToolbarAndSelection()
+    }
+
+    private func removeMark(_ mark: TextMark) {
+        currentMarks = currentMarks.filter { $0 != mark }
+        lastSignature = ""
+        onMarksChanged?(currentMarks)
+        applyCurrentAttributes()
+        dismissToolbarAndSelection()
+    }
+
+    /// 在 Moji辞書中打开当前选中的文字：先尝试已安装的 Moji辞書 App，
+    /// 未安装则用 Safari 打开 Moji 网页版搜索。选中文字去首尾空白后原样传入（Moji 可查短语）。
+    private func openSelectedTextInMoji() {
+        let selection = selectedRange
+        guard selection.length > 0 else { return }
+        let word = (currentText as NSString).substring(with: selection)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !word.isEmpty else { return }
+        dismissToolbarAndSelection()
+        if let appURL = AppConfig.mojiAppSearchURL(for: word),
+           UIApplication.shared.canOpenURL(appURL) {
+            UIApplication.shared.open(appURL)
+        } else if let webURL = AppConfig.mojiWebSearchURL(for: word) {
+            UIApplication.shared.open(webURL)
+        }
+    }
+
+    private func dismissToolbarAndSelection() {
+        hideToolbar()
+        suppressSelectionHandling = true
+        selectedRange = NSRange(location: selectedRange.location, length: 0)
+        resignFirstResponder()
+        suppressSelectionHandling = false
+    }
+}
