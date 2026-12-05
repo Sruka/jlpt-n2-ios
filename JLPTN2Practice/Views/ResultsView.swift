@@ -18,11 +18,11 @@ struct ResultsView: View {
     }
 
     private var correctCount: Int {
-        set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count
+        return set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count
     }
 
     private var wrongQuestions: [Question] {
-        set.questions.filter { question in
+        return set.questions.filter { question in
             guard let answer = answersByID[question.id] else { return false }
             return !answer.isCorrect
         }
