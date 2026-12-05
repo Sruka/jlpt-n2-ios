@@ -114,11 +114,12 @@ extension Font {
 }
 
 extension UIColor {
-    /// 高亮底色：黄色半透明，深色模式下稍浓，保证两种模式都清晰。
+    /// 高亮底色：黄色半透明。深色模式下用较低的透明度，
+    /// 让黄色在深底上呈暗金色，保证白色文字的对比度。
     static var markHighlight: UIColor {
         UIColor { trait in
             trait.userInterfaceStyle == .dark
-                ? UIColor.systemYellow.withAlphaComponent(0.45)
+                ? UIColor.systemYellow.withAlphaComponent(0.35)
                 : UIColor.systemYellow.withAlphaComponent(0.35)
         }
     }
