@@ -9,7 +9,7 @@ enum AppConfig {
     /// 题库文件在仓库里的位置固定为 Questions/questions.json；
     /// 以后每天新增题目，只需更新仓库里的这个文件，App 下次启动有网时自动取到，无需重装。
     static let remoteQuestionsURLString =
-        "https://raw.githubusercontent.com/runatsu/jlpt-n2-ios/main/Questions/questions.json"
+        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json"
 
     static var remoteQuestionsURL: URL? { URL(string: remoteQuestionsURLString) }
 
