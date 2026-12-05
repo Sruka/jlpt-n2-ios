@@ -27,20 +27,30 @@ struct QuestionBank: Decodable {
 
     let meta: Meta?
     let questions: [Question]
+    /// 按 setDate 分组，日期升序；解码时算一次，不再每次访问重算。
+    let sets: [DailySet]
+    /// 按 id 查题；重复 id 时保留第一个，不会崩溃（重复 id 本身由 BankValidator 拦住）。
+    let questionByID: [String: Question]
 
-    static let empty = QuestionBank(meta: nil, questions: [])
-
-    /// 按 setDate 分组，日期升序。
-    var sets: [DailySet] {
+    init(meta: Meta?, questions: [Question]) {
+        self.meta = meta
+        self.questions = questions
         let grouped = Dictionary(grouping: questions, by: \.setDate)
-        return grouped.keys.sorted().map { date in
+        self.sets = grouped.keys.sorted().map { date in
             DailySet(setDate: date, questions: (grouped[date] ?? []).sorted { $0.id < $1.id })
         }
+        self.questionByID = Dictionary(questions.map { ($0.id, $0) },
+                                       uniquingKeysWith: { first, _ in first })
     }
 
-    var questionByID: [String: Question] {
-        Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0) })
+    private enum CodingKeys: String, CodingKey { case meta, questions }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(meta: try container.decodeIfPresent(Meta.self, forKey: .meta),
+                  questions: try container.decode([Question].self, forKey: .questions))
     }
+
+    static let empty = QuestionBank(meta: nil, questions: [])
 }
 
 struct Question: Decodable, Identifiable, Hashable {
