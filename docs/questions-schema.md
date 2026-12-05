@@ -53,6 +53,7 @@ App 只读 `meta.title` / `meta.sets` / `meta.totalQuestions`，
 | `correctIndex` | int | 正确答案下标，`0`–`3` |
 | `answerText` | string | 正确答案文本，**必须与 `options[correctIndex]` 去空白后一致** |
 | `explanation` | string | 中文解析 |
+| `difficulty` | number | 难度系数，1.0–2.0，步长 0.1。估分加权用：估分 = 答对题的系数之和 / 全部题的系数之和 × 100。由 `scripts/assign_difficulty.py` 按分组 + 题面特征定（基础分 A 1.5、B 1.0、C 1.2、D 1.2、E 1.5、F 1.0；B 拟声拟态词 +0.3、C 敬语题 +0.2、E 按文章长度 +0.0–0.3、F 多条件 +0.2；上限 2.0） |
 
 ### 可选字段
 
