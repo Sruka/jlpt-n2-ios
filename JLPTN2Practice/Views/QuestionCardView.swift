@@ -79,6 +79,7 @@ struct QuestionCardView: View {
             )
         }
         .frame(maxHeight: 240)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -98,6 +99,7 @@ struct QuestionCardView: View {
                     field: "stem", marks: marks)
             }
         )
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 选项
