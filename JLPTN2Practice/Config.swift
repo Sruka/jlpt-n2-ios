@@ -6,18 +6,27 @@ import Foundation
 
 enum AppConfig {
     /// 远程题库地址（按序尝试）。
-    /// 题库文件在仓库里的位置固定为 Questions/questions.json；
-    /// 以后每天新增题目，只需更新仓库里的这个文件，App 下次拉取时自动取到，无需重装。
+    /// 题库按周拆分：Questions/manifest.json 列出各周文件
+    /// （如 "2026/11/week-2026-11-09.json"，见 docs/questions-schema.md），
+    /// App 先拉 manifest，再并行拉各周文件合并。以后每天新增题目，
+    /// 只需更新仓库里的当周文件（新一周开始时再加一个文件并更新 manifest），
+    /// App 下次拉取时自动取到，无需重装。
     /// 第 1 个是 GitHub raw 直链；第 2 个是 jsDelivr 镜像，仅作回退——
     /// jsDelivr 有缓存延迟，新题推送后可能要等一段时间才可见；
     /// 如需固定版本，可把 @main 换成 tag 或 commit。
-    static let remoteQuestionsURLStrings = [
-        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/questions.json",
-        "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/questions.json",
+    static let remoteManifestURLStrings = [
+        "https://raw.githubusercontent.com/Sruka/jlpt-n2-ios/main/Questions/manifest.json",
+        "https://cdn.jsdelivr.net/gh/Sruka/jlpt-n2-ios@main/Questions/manifest.json",
     ]
 
-    static var remoteQuestionsURLs: [URL] {
-        remoteQuestionsURLStrings.compactMap(URL.init(string:))
+    static var remoteManifestURLs: [URL] {
+        remoteManifestURLStrings.compactMap(URL.init(string:))
+    }
+
+    /// 每周题库文件的地址：manifest 在 Questions/ 下，
+    /// 文件路径（如 "2026/11/week-2026-11-09.json"）相对它解析。
+    static func weeklyFileURL(relativePath: String, baseManifestURL: URL) -> URL? {
+        baseManifestURL.deletingLastPathComponent().appendingPathComponent(relativePath)
     }
 
     // MARK: - Moji辞書跳转
