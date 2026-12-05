@@ -20,6 +20,8 @@
 		6FD1010141CA44D35C9A8838 /* Views/PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058DE8A9558603E8D3A528A8 /* Views/PracticeView.swift */; };
 		106E841AF20532908963F295 /* Views/QuestionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6CDB6CE71F3BFE722936AA /* Views/QuestionCardView.swift */; };
 		80B77D742083D33FFF51A315 /* Views/ResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62359FF398F818E8A37A6BFA /* Views/ResultsView.swift */; };
+		CBD4511E11E3481E8D041D7F /* Views/PastPapersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AECC5F9F9346E6A94CFC4C /* Views/PastPapersView.swift */; };
+		90343180422A498BBEA13AE6 /* Views/ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */; };
 		F79FD4BC60DCAF41AF945E86 /* questions.json in Resources */ = {isa = PBXBuildFile; fileRef = C7C3476A815940C268FF55B4 /* questions.json */; };
 		DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31622F5DB5AF44890238D799 /* Assets.xcassets */; };
 		528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */; };
@@ -41,6 +43,8 @@
 		058DE8A9558603E8D3A528A8 /* Views/PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
 		FC6CDB6CE71F3BFE722936AA /* Views/QuestionCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionCardView.swift; sourceTree = "<group>"; };
 		62359FF398F818E8A37A6BFA /* Views/ResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultsView.swift; sourceTree = "<group>"; };
+		F5AECC5F9F9346E6A94CFC4C /* Views/PastPapersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastPapersView.swift; sourceTree = "<group>"; };
+		CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		06CABE0B2A16903D10B9D8EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C7C3476A815940C268FF55B4 /* questions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = questions.json; sourceTree = "<group>"; };
 		BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-Regular.ttf; sourceTree = "<group>"; };
@@ -82,6 +86,8 @@
 				058DE8A9558603E8D3A528A8 /* PracticeView.swift */,
 				FC6CDB6CE71F3BFE722936AA /* QuestionCardView.swift */,
 				62359FF398F818E8A37A6BFA /* ResultsView.swift */,
+				F5AECC5F9F9346E6A94CFC4C /* PastPapersView.swift */,
+				CAA1E5A70B2B471F9CE1405F /* ProfileView.swift */,
 		); path = Views; sourceTree = "<group>"; };
 		D9FB403AD71C889E349B66B5 /* Questions */ = {isa = PBXGroup; children = (
 				C7C3476A815940C268FF55B4 /* questions.json */,
@@ -135,6 +141,8 @@
 				6FD1010141CA44D35C9A8838 /* Views/PracticeView.swift in Sources */,
 				106E841AF20532908963F295 /* Views/QuestionCardView.swift in Sources */,
 				80B77D742083D33FFF51A315 /* Views/ResultsView.swift in Sources */,
+				CBD4511E11E3481E8D041D7F /* Views/PastPapersView.swift in Sources */,
+				90343180422A498BBEA13AE6 /* Views/ProfileView.swift in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
@@ -254,7 +262,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -264,7 +272,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -285,7 +293,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -295,7 +303,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.3;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
