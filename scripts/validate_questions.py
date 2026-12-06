@@ -18,6 +18,11 @@ import json
 import sys
 from pathlib import Path
 
+# 已知的休息日：这些日期没有套是故意的，不算断档。
+# 2026-12-06 是 JLPT 考试日（用户当天参加 N2 考试），题库文档
+# docs/questions-schema.md 已注明“12-06 休息日，无题”。
+KNOWN_REST_DAYS = {datetime.date(2026, 12, 6)}
+
 
 def check_questions(qs, errors, warnings):
     # 1. id 唯一
@@ -60,6 +65,9 @@ def check_questions(qs, errors, warnings):
     days = sorted(datetime.date.fromisoformat(d) for d in sets)
     for a, b in zip(days, days[1:]):
         if (b - a).days != 1:
+            missing = [a + datetime.timedelta(days=i) for i in range(1, (b - a).days)]
+            if all(d in KNOWN_REST_DAYS for d in missing):
+                continue  # 已知的休息日（见下），不是断档
             errors.append(f"日期不连续: {a} → {b}")
 
     # 4. 答案位置分布（警告，不阻断）
