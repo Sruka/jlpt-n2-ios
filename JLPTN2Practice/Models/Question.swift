@@ -58,6 +58,14 @@ struct QuestionBank: Codable {
              totalQuestions: questions.count)
     }
 
+    /// 合并多个题库（每日题库 + 真题）：题目直接拼接。
+    /// id 不会冲突（每日题 id 是日期 + 组别，真题是 PP- 开头），
+    /// 合并后的 questionByID 供错题页、统计、错题角标共用。
+    static func merged(_ banks: [QuestionBank]) -> QuestionBank {
+        let questions = banks.flatMap(\.questions)
+        return QuestionBank(meta: banks.compactMap(\.meta).first, questions: questions)
+    }
+
     private enum CodingKeys: String, CodingKey { case meta, questions }
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -122,6 +130,17 @@ struct Question: Codable, Identifiable, Hashable {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return text
+    }
+
+    /// 列表行用的标题：题干为空（E 整篇阅读，displayStem 为空）时用导入语，
+    /// 再没有就用文章开头，方便在错题列表里认出是哪道题。
+    var listTitle: String {
+        if !displayStem.isEmpty { return displayStem }
+        if let instruction, !instruction.isEmpty { return instruction }
+        if let passage, !passage.isEmpty {
+            return String(passage.prefix(30))
+        }
+        return ""
     }
 }
 
