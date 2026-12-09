@@ -4,7 +4,8 @@
 // 真题解析全部为空、每套 65–73 题，不适用每日题库的
 // “解析非空 / 每套 10 题”规则，绝对不要复用 BankValidator。
 // 缓存与每日题库分开存（pastpapers-remote.json）。
-// 拉取失败或无网时静默兜底，不阻塞界面、不弹提示；
+// 拉取失败时静默用缓存或内置题库兜底，不阻塞界面；
+// 只有确认 GitHub 连不上时才弹提示（自动同步弹提示，手动同步写进结果文案）。
 // 拉取成功且校验通过后，@Published 的 bank 会更新，真题列表自动刷新。
 
 import Foundation
@@ -43,20 +44,24 @@ final class PastPapersStore: ObservableObject {
         //    时由 refreshIfStale() 调用。
     }
 
-    /// 回到前台时刷新远程真题，距上次成功不足 minInterval 时跳过。
+    /// 回到前台时刷新远程真题，距上次成功不足 minInterval 时跳过（返回 nil）。
     /// 失败不占节流窗口：失败后只等 retryInterval（默认 15 分钟）就可再试。
+    /// 返回本次同步的结果（跳过时返回 nil），供调用方在 GitHub 不可达时提示。
+    @discardableResult
     func refreshIfStale(
         minInterval: TimeInterval = 6 * 3600, retryInterval: TimeInterval = 15 * 60
-    ) async {
-        if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return }
-        if let failure = lastFailure, Date().timeIntervalSince(failure) < retryInterval { return }
-        switch await refreshFromRemote() {
+    ) async -> BankStore.SyncResult? {
+        if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return nil }
+        if let failure = lastFailure, Date().timeIntervalSince(failure) < retryInterval { return nil }
+        let result = await refreshFromRemote()
+        switch result {
         case .updated, .unchanged:
             lastAttempt = Date()
             lastFailure = nil
-        case .networkFailed, .invalidBank, .shrunk:
+        case .networkFailed, .invalidBank, .shrunk, .githubUnreachable:
             lastFailure = Date()
         }
+        return result
     }
 
     /// 拉取远程真题：按 AppConfig.remotePastPapersURLs 的顺序逐个尝试
@@ -89,8 +94,14 @@ final class PastPapersStore: ObservableObject {
                 }
                 return .updated(sets: remote.sets.count, questions: remote.questions.count)
             } catch {
-                continue // 该源失败：换下一个源；都失败则报网络失败
+                continue // 该源失败：换下一个源；都失败则探一下 GitHub 再报
             }
+        }
+        // 全部源都失败：探一下 GitHub 是否可达（见 BankStore.isGitHubReachable），
+        // 区分“GitHub 访问问题”还是别的网络问题。
+        let githubReachable = await BankStore.isGitHubReachable()
+        if !githubReachable {
+            return .githubUnreachable
         }
         return .networkFailed
     }
