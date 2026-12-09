@@ -2,9 +2,10 @@
 // JLPT N2 每日练习：每天 10 题（5+5，约 15 分钟）的常态化练习。
 // 数据全部只存本机（SwiftData）；题库在启动 / 回到前台时从远程拉取，
 // 失败时静默用缓存或内置题库兜底。
+// SwiftData 容器用 AppMigrationPlan（VersionedSchema v1）创建；
+// 创建失败时降级为内存库并弹提示，引导用户导入备份恢复，绝不直接崩溃。
 // 注意：下次改 SwiftData 模型（新增 / 删除 / 改名属性）之前，
-// 先加 VersionedSchema + SchemaMigrationPlan；容器创建失败时不要直接崩，
-// 应降级为内存库并提示用户（目前 .modelContainer(for:) 失败会直接崩溃）。
+// 先加 V2 + MigrationStage，不要直接改 V1。
 
 import SwiftUI
 import SwiftData
@@ -14,6 +15,27 @@ struct JLPTN2PracticeApp: App {
     @StateObject private var bankStore = BankStore()
     @StateObject private var papersStore = PastPapersStore()
     @Environment(\.scenePhase) private var scenePhase
+
+    private let container: ModelContainer
+    @State private var showContainerFallbackAlert = false
+
+    init() {
+        if let container = try? ModelContainer(
+            for: AnswerRecord.self, MarkRecord.self,
+            migrationPlan: AppMigrationPlan.self) {
+            self.container = container
+            self._showContainerFallbackAlert = State(initialValue: false)
+        } else {
+            // 本机数据库打不开（损坏 / 迁移失败）：降级为内存库，
+            // App 能继续打开做题，只是记录不保存；弹提示引导用户恢复。
+            print("[App] 数据库打不开，降级为内存库")
+            let config = ModelConfiguration(isStoredInMemoryOnly: true)
+            // 内存库不碰磁盘、不走迁移，创建不会失败。
+            self.container = try! ModelContainer(
+                for: AnswerRecord.self, MarkRecord.self, configurations: config)
+            self._showContainerFallbackAlert = State(initialValue: true)
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -28,7 +50,12 @@ struct JLPTN2PracticeApp: App {
                         }
                     }
                 }
+                .alert("本机数据库打不开", isPresented: $showContainerFallbackAlert) {
+                    Button("知道了", role: .cancel) {}
+                } message: {
+                    Text("已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在今日页右上角菜单里导入备份恢复。")
+                }
         }
-        .modelContainer(for: [AnswerRecord.self, MarkRecord.self])
+        .modelContainer(container)
     }
 }
