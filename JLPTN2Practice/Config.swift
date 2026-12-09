@@ -31,7 +31,7 @@ enum AppConfig {
     }
 
     /// 真题远程地址（按序尝试）：Questions/pastpapers.json，单文件，
-    /// 9 场 632 题（2019-07 至 2025-07，笔试部分）。
+    /// 30 场 2,202 题（2010-07 至 2025-07，笔试部分）。
     /// 第 1 个是 GitHub raw 直链；第 2 个是 jsDelivr 镜像，仅作回退——
     /// jsDelivr 有缓存延迟，新题推送后可能要等一段时间才可见。
     static let remotePastPapersURLStrings = [
@@ -69,13 +69,18 @@ enum AppConfig {
     /// 在 Moji辞書中打开一个词：先尝试已安装的 Moji辞書 App，
     /// 未安装则用 Safari 打开 Moji 网页版搜索。
     /// 查词卡片失败 / 未找到时的回落、卡片内「在 Moji 打开」都走这里。
-    static func openWordInMoji(_ word: String) {
+    /// 返回是否成功发起了打开（App 或网页）；都打不开时返回 false，
+    /// 调用方据此在卡片里显示错误，而不是静默失败。
+    @discardableResult
+    static func openWordInMoji(_ word: String) -> Bool {
         if let appURL = mojiAppSearchURL(for: word),
            UIApplication.shared.canOpenURL(appURL) {
-            UIApplication.shared.open(appURL)
-        } else if let webURL = mojiWebSearchURL(for: word) {
-            UIApplication.shared.open(webURL)
+            return UIApplication.shared.open(appURL)
         }
+        if let webURL = mojiWebSearchURL(for: word) {
+            return UIApplication.shared.open(webURL)
+        }
+        return false
     }
 
     // MARK: - Moji辞書 API（弹窗卡片用）
