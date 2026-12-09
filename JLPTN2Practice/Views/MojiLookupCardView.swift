@@ -1,0 +1,253 @@
+// MojiLookupCardView.swift
+// Moji辞書弹窗卡片：在 App 内显示查词结果，不跳出去。
+// 词、假名读音、声调 + 发音喇叭；词性 + 中文短释；分义项；例句；底部「在 Moji 打开」。
+// 状态：加载中 / 查到 / 未找到。接口失败时不显示错误页，
+// 直接回落到打开 Moji App/网页（与原来点「Moji辞書」的跳转行为一致）。
+// 发音：只有拿到真实的 Moji 音频地址时才显示喇叭按钮；
+// 拿不到或播放失败就藏起来，绝不用语音合成冒充 Moji 发音。
+
+import SwiftUI
+import AVFoundation
+
+struct MojiLookupCardView: View {
+    let word: String
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var audioPlayer = MojiPronunciationPlayer()
+
+    private enum LookupState {
+        case loading
+        case found(MojiEntry)
+        case notFound
+    }
+    @State private var lookupState: LookupState = .loading
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle("Moji辞書")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { dismiss() }
+                    }
+                }
+        }
+        .task { await lookup() }
+        .onDisappear { audioPlayer.stop() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch lookupState {
+        case .loading:
+            VStack(spacing: 16) {
+                ProgressView()
+                Text("正在查「\(word)」…")
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .found(let entry):
+            foundView(entry)
+        case .notFound:
+            notFoundView
+        }
+    }
+
+    // MARK: - 查词
+
+    private func lookup() async {
+        switch await MojiAPIService.lookup(word: word) {
+        case .found(let entry):
+            lookupState = .found(entry)
+        case .notFound:
+            lookupState = .notFound
+        case .failed:
+            // 接口失败：回落到打开 Moji App/网页，不显示错误页。
+            AppConfig.openWordInMoji(word)
+            dismiss()
+        }
+    }
+
+    // MARK: - 查到
+
+    private func foundView(_ entry: MojiEntry) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // 词头：大字 + 假名 + 声调 + 发音喇叭
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(entry.spell)
+                            .font(.custom("KleeOne-SemiBold", size: 30, relativeTo: .title))
+                        if let pron = entry.pron, !pron.isEmpty {
+                            Text(pron)
+                                .font(.custom("KleeOne-Regular", size: 17, relativeTo: .body))
+                                .foregroundStyle(.secondary)
+                        }
+                        if let accent = entry.accent, !accent.isEmpty {
+                            Text(accent)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        // 发音：只有拿到真实音频地址、且未播放失败时才显示。
+                        if let audioURL = entry.audioURL, !audioPlayer.audioFailed {
+                            Button {
+                                audioPlayer.toggle(url: audioURL)
+                            } label: {
+                                Image(systemName: audioPlayer.isPlaying
+                                      ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(
+                                        audioPlayer.isPlaying ? Color.accentColor : Color.primary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(
+                                audioPlayer.isPlaying ? "正在播放发音" : "播放发音")
+                        }
+                    }
+                    if let romaji = entry.romaji, !romaji.isEmpty {
+                        Text(romaji)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                // 词性 + 中文短释
+                if !entry.excerpt.isEmpty {
+                    Text(entry.excerpt)
+                        .font(.body)
+                }
+
+                // 分义项
+                if !entry.subMeanings.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(entry.subMeanings.enumerated()), id: \.offset) { index, meaning in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text("\(index + 1).")
+                                    .foregroundStyle(.secondary)
+                                Text(meaning)
+                            }
+                            .font(.body)
+                        }
+                    }
+                }
+
+                // 例句（最多 3 条）
+                if !entry.examples.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("例句")
+                            .font(.headline)
+                        ForEach(Array(entry.examples.enumerated()), id: \.offset) { _, example in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(example.japanese)
+                                    .font(.japaneseBody)
+                                if let chinese = example.chinese, !chinese.isEmpty {
+                                    Text(chinese)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 底部：在 Moji 打开（走原来的跳转逻辑：先 App，未安装则网页）
+                Button {
+                    AppConfig.openWordInMoji(word)
+                    dismiss()
+                } label: {
+                    Label("在 Moji 打开", systemImage: "arrow.up.forward.app")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - 未找到
+
+    private var notFoundView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "magnifyingglass")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text("未找到「\(word)」")
+                .font(.headline)
+            Text("Moji辞書里没有这个词，换个词试试，或去 Moji 网页搜索。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("在 Moji 中搜索") {
+                AppConfig.openWordInMoji(word)
+                dismiss()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// 发音播放器：持有一个 AVPlayer 播 Moji 的发音音频。
+/// 播完自动恢复按钮状态；播放失败时标记不可用，卡片把喇叭按钮藏起来。
+final class MojiPronunciationPlayer: ObservableObject {
+    @Published private(set) var isPlaying = false
+    /// 音频播不出来（地址无效 / 网络失败）：卡片据此隐藏喇叭按钮。
+    @Published private(set) var audioFailed = false
+
+    private var player: AVPlayer?
+    private var endObserver: NSObjectProtocol?
+    private var statusObserver: NSKeyValueObservation?
+
+    /// 点按喇叭：播 / 停切换。播放中再点一次就停下。
+    func toggle(url: URL) {
+        if isPlaying {
+            stop()
+            return
+        }
+        stop()
+        audioFailed = false
+        let item = AVPlayerItem(url: url)
+        let newPlayer = AVPlayer(playerItem: item)
+        player = newPlayer
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+        ) { [weak self] _ in
+            self?.stop()
+        }
+        statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            DispatchQueue.main.async { self?.markFailed() }
+        }
+        newPlayer.play()
+        isPlaying = true
+    }
+
+    func stop() {
+        player?.pause()
+        player = nil
+        if let observer = endObserver {
+            NotificationCenter.default.removeObserver(observer)
+            endObserver = nil
+        }
+        statusObserver?.invalidate()
+        statusObserver = nil
+        isPlaying = false
+    }
+
+    private func markFailed() {
+        stop()
+        audioFailed = true
+    }
+
+    deinit {
+        player?.pause()
+        if let observer = endObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        statusObserver?.invalidate()
+    }
+}
