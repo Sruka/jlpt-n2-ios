@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""把 Questions/questions.json 按周拆成一周一个文件（一次性迁移脚本）。
+"""把 Questions/questions.json 按周拆成一周一个文件（一次性迁移脚本，已完成）。
+
+迁移已完成（2026-12-05），源文件 Questions/questions.json 已于 2026-12-09
+从仓库删除，本脚本仅作记录，不再运行。
+"""
 
 规则（与 docs/questions-schema.md 一致）：
 - 周 = 周一至周日（ISO 周）。文件名 week-<周一日期>.json，如 week-2026-11-09.json。
