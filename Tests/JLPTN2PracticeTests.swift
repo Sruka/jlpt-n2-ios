@@ -1,9 +1,9 @@
 // JLPTN2PracticeTests.swift
-// 单元测试：今日选套、题库校验、连续天数统计、标记合并。
+// 单元测试：今日选套、题库校验、连续天数统计、标记合并、真题计入统计。
 //
-// 注意：本文件尚未接入工程——工程里还没有测试 target。
-// 在 Xcode 里新建一个 Unit Testing Bundle target（命名 JLPTN2PracticeTests，
-// Host Application 选 JLPTN2Practice），再把本文件加进该 target 即可运行。
+// 工程里已有 JLPTN2PracticeTests target（Host Application：JLPTN2Practice），
+// 本文件已加进该 target。GitHub Actions 的 build-ipa 工作流里有跑测试的一步
+// （xcodebuild test），构建前先跑测试。
 // 新增 SwiftData 模型字段后如需改模型，也先在这里补测试。
 
 import XCTest
@@ -177,6 +177,33 @@ final class JLPTN2PracticeTests: XCTestCase {
         XCTAssertEqual(stats.streakDays, 1)
         XCTAssertEqual(stats.totalAnswered, 2)
         XCTAssertEqual(stats.totalCorrect, 1)
+    }
+
+    // MARK: - PracticeStats.compute：真题成绩计入统计（每日题库 + 真题合并）
+
+    func testStatsIncludePastPapers() {
+        let daily = makeBank(makeSet(date: "2026-12-07", group: "B"))
+        let paper = makeBank([makeQuestion(
+            id: "PP-2024-12-01", group: "B", setDate: "2024-12-01")])
+        let merged = QuestionBank.merged([daily, paper])
+        let answers = [
+            AnswerRecord(questionID: "2026-12-07-B1", selectedIndex: 0,
+                         isCorrect: true, answeredDate: date(daysAgo: 0),
+                         setDate: "2026-12-07"),
+            AnswerRecord(questionID: "PP-2024-12-01", selectedIndex: 1,
+                         isCorrect: false, answeredDate: date(daysAgo: 0),
+                         setDate: "2024-12-01"),
+        ]
+        let stats = PracticeStats.compute(answers: answers, bank: merged)
+        XCTAssertEqual(stats.totalAnswered, 2)
+        XCTAssertEqual(stats.totalCorrect, 1)
+        XCTAssertEqual(stats.perCategory["B"]?.answered, 2)
+        XCTAssertEqual(stats.perCategory["B"]?.correct, 1)
+        // 错题页：真题错题能被找到
+        let wrong = PracticeStats.wrongAnswers(
+            answers: answers, questionByID: merged.questionByID)
+        XCTAssertEqual(wrong.count, 1)
+        XCTAssertEqual(wrong.first?.question.id, "PP-2024-12-01")
     }
 
     // MARK: - TextMark.merging：标记合并
