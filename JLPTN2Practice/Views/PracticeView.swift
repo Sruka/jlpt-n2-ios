@@ -1,6 +1,8 @@
 // PracticeView.swift
-// 练习页：一次一题。进入时跳到第一道未作答的题；离开自动保存进度。
-// 底部导航：上一题 / 下一题，最后一题为「看结果」（10 题全答完才可用）。
+// 练习页：一次一题。进入时恢复上次看到的位置（没有时跳到第一道未作答的题）；
+// 离开自动保存进度。顶部有题号跳转（九宫格，标出已答对/答错/未答）与
+// 「跳到下一道未答题」；底部导航：上一题 / 下一题，全部答完时无论在哪一题
+// 都显示「看结果」（只在最后一题且没答完时「看结果」不可用）。
 
 import SwiftUI
 import SwiftData
@@ -8,6 +10,8 @@ import SwiftData
 struct PracticeView: View {
     let set: DailySet
     @Binding var path: NavigationPath
+    /// 结果页标题：每日练习默认“练习结果”，真题页传入“真题结果”。
+    var resultsTitle: String = "练习结果"
 
     @Environment(\.modelContext) private var modelContext
     @Query private var allAnswers: [AnswerRecord]
@@ -15,6 +19,7 @@ struct PracticeView: View {
 
     @State private var currentIndex: Int = 0
     @State private var showResults = false
+    @State private var showQuestionGrid = false
 
     private var answersByID: [String: AnswerRecord] {
         Dictionary(allAnswers.map { ($0.questionID, $0) },
@@ -29,6 +34,18 @@ struct PracticeView: View {
 
     private var firstUnansweredIndex: Int {
         return set.questions.firstIndex { answersByID[$0.id] == nil } ?? 0
+    }
+
+    /// 上次看到的位置（按套存本机）：回到练习页时恢复，而不是总跳到第一道未答题。
+    private static func lastIndexKey(for setDate: String) -> String {
+        "practice.lastIndex.\(setDate)"
+    }
+
+    private var savedIndex: Int? {
+        guard let saved = UserDefaults.standard.object(
+            forKey: Self.lastIndexKey(for: set.setDate)) as? Int,
+              saved >= 0, saved < set.questions.count else { return nil }
+        return saved
     }
 
     var body: some View {
@@ -60,9 +77,19 @@ struct PracticeView: View {
         .navigationTitle(setTitle)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { bottomNav }
-        .onAppear { currentIndex = firstUnansweredIndex }
+        .onAppear {
+            // 恢复上次看到的位置；没有记录时跳到第一道未作答的题。
+            currentIndex = savedIndex ?? firstUnansweredIndex
+        }
+        .onChange(of: currentIndex) { _, newValue in
+            UserDefaults.standard.set(
+                newValue, forKey: Self.lastIndexKey(for: set.setDate))
+        }
+        .sheet(isPresented: $showQuestionGrid) {
+            questionGridSheet
+        }
         .navigationDestination(isPresented: $showResults) {
-            ResultsView(set: set, path: $path)
+            ResultsView(set: set, path: $path, title: resultsTitle)
         }
     }
 
@@ -87,12 +114,123 @@ struct PracticeView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                Button {
+                    showQuestionGrid = true
+                } label: {
+                    Image(systemName: "square.grid.3x3")
+                        .font(.subheadline)
+                }
+                .accessibilityLabel("题号跳转")
             }
             ProgressView(value: Double(answeredCount), total: Double(max(set.questions.count, 1)))
         }
         .padding(.horizontal)
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    // MARK: - 题号跳转
+
+    private var questionGridSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                if !allAnswered {
+                    Button {
+                        if let next = set.questions.firstIndex(where: { answersByID[$0.id] == nil }) {
+                            currentIndex = next
+                            showQuestionGrid = false
+                        }
+                    } label: {
+                        Label("跳到下一道未答题", systemImage: "arrow.right.circle")
+                    }
+                    .buttonStyle(.bordered)
+                }
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5),
+                    spacing: 10
+                ) {
+                    ForEach(Array(set.questions.enumerated()), id: \.element.id) { offset, question in
+                        let status = questionStatus(question)
+                        Button {
+                            currentIndex = offset
+                            showQuestionGrid = false
+                        } label: {
+                            Text("\(offset + 1)")
+                                .font(.headline)
+                                .monospacedDigit()
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .background(status.background)
+                                .foregroundStyle(status.foreground)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(offset == currentIndex ? Color.accentColor : Color.clear, lineWidth: 2)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("第 \(offset + 1) 题，\(status.label)")
+                    }
+                }
+                HStack(spacing: 16) {
+                    legendDot(.green)
+                    Text("答对")
+                    legendDot(.red)
+                    Text("答错")
+                    legendDot(Color(.systemGray5))
+                    Text("未答")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding()
+            .navigationTitle("题号跳转")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { showQuestionGrid = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private enum QuestionStatus {
+        case unanswered, correct, wrong
+
+        var background: Color {
+            switch self {
+            case .unanswered: return Color(.systemGray5)
+            case .correct: return Color.green.opacity(0.18)
+            case .wrong: return Color.red.opacity(0.15)
+            }
+        }
+
+        var foreground: Color {
+            switch self {
+            case .unanswered: return .primary
+            case .correct: return .green
+            case .wrong: return .red
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .unanswered: return "未答"
+            case .correct: return "答对"
+            case .wrong: return "答错"
+            }
+        }
+    }
+
+    private func questionStatus(_ question: Question) -> QuestionStatus {
+        guard let answer = answersByID[question.id] else { return .unanswered }
+        return answer.isCorrect ? .correct : .wrong
+    }
+
+    private func legendDot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 6, height: 6)
     }
 
     // MARK: - 底部导航（Liquid Glass）
@@ -108,10 +246,17 @@ struct PracticeView: View {
 
             Spacer()
 
-            if currentIndex == set.questions.count - 1 {
+            // 全部答完时，无论在哪一题都显示「看结果」。
+            if allAnswered {
                 Button("看结果") { showResults = true }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!allAnswered)
+            }
+            if currentIndex == set.questions.count - 1 {
+                if !allAnswered {
+                    Button("看结果") { showResults = true }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(true)
+                }
             } else {
                 Button {
                     if currentIndex < set.questions.count - 1 { currentIndex += 1 }
