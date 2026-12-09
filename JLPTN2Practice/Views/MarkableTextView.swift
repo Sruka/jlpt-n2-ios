@@ -1,11 +1,13 @@
 // MarkableTextView.swift
 // 可标记文本：UITextView 原生选词（双击选词、拖动手柄扩展，日文按原生 tokenizer 分词），
-// 不用自定义扩展按钮。选中后在选区上方弹出小工具栏：高亮 / 划线 / ✕；
-// 点一下已标记的文字弹出：改成划线（或改成高亮）/ 取消标记 / ✕。
+// 不用自定义扩展按钮。选中后在选区上方弹出小工具栏：高亮 / 划线 / Moji辞書 / 问AI；
+// 点一下已标记的文字弹出：改成划线（或改成高亮）/ 取消标记。
+// 工具栏没有关闭按钮，点工具栏以外的地方即可关闭（window 上的点按手势）。
 // 系统复制/粘贴菜单一律屏蔽。标记按 UTF-16 字符偏移保存，同种重叠合并，
 // 高亮（黄底）与划线（红线）可叠加在同一段文字上。
 // “可选中”和“可标记”是分开的：回顾模式（allowMarking = false）也能选词，
-// 只是工具栏只显示「Moji辞書」+「✕」，不显示高亮/划线，复习时也能查词。
+// 只是工具栏只显示「Moji辞書」「问AI」，不显示高亮/划线，复习时也能查词。
+// 显示解析时，keyHighlightText 会把解析引用的关键句在文章/题干里标成淡蓝底。
 
 import SwiftUI
 import UIKit
@@ -18,6 +20,9 @@ struct MarkableTextView: UIViewRepresentable {
     let marks: [TextMark]
     /// 文本颜色（默认 label；解析区用 secondary，与原来纯 Text 的灰色一致）。
     var textColor: UIColor = .label
+    /// 关键句高亮文本（显示解析时用）：解析引用的关键句，在文章/题干里标淡蓝底；
+    /// 为 nil 时不标。只在解析显示时由上层传入。
+    var keyHighlightText: String? = nil
     /// 是否允许高亮/划线（练习模式 true；回顾模式 false，只允许选词查 Moji）。
     /// 选词本身始终可用，不受这个开关影响。
     var allowMarking: Bool = true
@@ -25,6 +30,9 @@ struct MarkableTextView: UIViewRepresentable {
     /// 点工具栏「Moji辞書」时回调选中的词（上层弹出查词卡片）；
     /// 为 nil 时直接走原来的跳转逻辑（打开 Moji App/网页）。
     var onMojiLookup: ((String) -> Void)?
+    /// 点工具栏「问AI」时回调选中的文本（上层跳到问AI页，输入框预填该文本）；
+    /// 为 nil 时不显示「问AI」按钮。
+    var onAskAI: ((String) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -46,7 +54,8 @@ struct MarkableTextView: UIViewRepresentable {
     func updateUIView(_ uiView: MarkableTextViewInternal, context: Context) {
         uiView.onMarksChanged = onMarksChanged
         uiView.onMojiLookup = onMojiLookup
-        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking, textColor: textColor)
+        uiView.onAskAI = onAskAI
+        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking, textColor: textColor, keyHighlightText: keyHighlightText)
     }
 
     /// 关键：UITextView（isScrollEnabled = false）默认按内容固有尺寸上报宽度，
@@ -136,6 +145,16 @@ extension UIColor {
                 : UIColor.systemYellow.withAlphaComponent(0.5)
         }
     }
+
+    /// 关键句底色（解析显示时高亮文章里的关键句）：淡蓝底，
+    /// 与用户的高亮黄区分开；用户标记盖在上面时以用户标记为准。
+    static var keyHighlight: UIColor {
+        UIColor { trait in
+            trait.userInterfaceStyle == .dark
+                ? UIColor.systemBlue.withAlphaComponent(0.3)
+                : UIColor.systemBlue.withAlphaComponent(0.18)
+        }
+    }
 }
 
 extension TextMark {
@@ -170,6 +189,7 @@ extension TextMark {
 final class MarkableTextViewInternal: UITextView {
     var onMarksChanged: (([TextMark]) -> Void)?
     var onMojiLookup: ((String) -> Void)?
+    var onAskAI: ((String) -> Void)?
     /// 是否允许高亮/划线（回顾模式 false，只允许选词查 Moji）。
     var allowMarking = true
     var suppressSelectionHandling = false
@@ -182,6 +202,8 @@ final class MarkableTextViewInternal: UITextView {
     private var currentText = ""
     private var currentFont: UIFont = .questionPassage
     private var currentTextColor: UIColor = .label
+    /// 关键句高亮文本（显示解析时用），见 MarkableTextView.keyHighlightText。
+    private var currentKeyHighlightText: String?
     private var lastSignature = ""
 
     private var toolbarView: UIView?
@@ -189,9 +211,12 @@ final class MarkableTextViewInternal: UITextView {
     /// 外层 ScrollView 的 contentOffset 观察（工具栏挂到 window 上后，
     /// 滚动时文本会移走，工具栏要跟着消失；iOS 原生选词菜单也是滚动即消失）。
     private var scrollObservation: NSKeyValueObservation?
+    /// 点工具栏以外关闭工具栏的手势（挂在 window 上，工具栏显示时才加）。
+    private var outsideTapRecognizer: UITapGestureRecognizer?
 
     deinit {
         scrollObservation?.invalidate()
+        stopObservingOutsideTap()
         toolbarView?.removeFromSuperview()
     }
 
@@ -229,7 +254,7 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: 内容应用
 
-    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool, textColor: UIColor = .label) {
+    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool, textColor: UIColor = .label, keyHighlightText: String? = nil) {
         self.allowMarking = allowMarking
         // 选词始终可用（回顾模式也能选词查 Moji），只看 allowMarking 决定
         // 工具栏里有没有高亮/划线。
@@ -240,6 +265,7 @@ final class MarkableTextViewInternal: UITextView {
             font.fontName,
             String(format: "%.1f", font.pointSize),
             String(textColor.hashValue),
+            keyHighlightText ?? "",
             allowMarking ? "mark" : "lookup",
         ].joined(separator: "|")
         guard signature != lastSignature else { return }
@@ -247,6 +273,7 @@ final class MarkableTextViewInternal: UITextView {
         currentText = text
         currentFont = font
         currentTextColor = textColor
+        currentKeyHighlightText = keyHighlightText
         currentMarks = marks
         applyCurrentAttributes()
     }
@@ -271,6 +298,20 @@ final class MarkableTextViewInternal: UITextView {
         ]
         let result = NSMutableAttributedString(string: currentText, attributes: base)
         let nsLength = (currentText as NSString).length
+        // 关键句高亮（解析显示时）：先画淡蓝底，再画用户标记，
+        // 重叠处以用户标记为准（用户标记后画，会盖掉关键句底色）。
+        if let key = currentKeyHighlightText, !key.isEmpty {
+            let nsText = currentText as NSString
+            var searchRange = NSRange(location: 0, length: nsText.length)
+            while searchRange.length > 0 {
+                let found = nsText.range(of: key, options: [], range: searchRange)
+                guard found.location != NSNotFound else { break }
+                result.addAttribute(.backgroundColor, value: UIColor.keyHighlight, range: found)
+                let next = found.location + found.length
+                guard next < nsText.length else { break }
+                searchRange = NSRange(location: next, length: nsText.length - next)
+            }
+        }
         for (_, mark) in resolvedMarks() {
             let range = NSRange(location: mark.start, length: mark.end - mark.start)
             guard range.location >= 0, range.length > 0, NSMaxRange(range) <= nsLength else {
@@ -318,15 +359,21 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: - 浮动工具栏
 
+    /// 给选词工具栏补上「问AI」按钮（上层接了 onAskAI 时才有）：
+    /// 点后把选中的文本带到问AI页。点选标记的工具栏（无选区）不补。
+    private func withAskAI(_ buttons: [(String, () -> Void)]) -> [(String, () -> Void)] {
+        guard onAskAI != nil else { return buttons }
+        return buttons + [("问AI", { [weak self] in self?.requestAskAI() })]
+    }
+
     func showSelectionToolbar() {
         guard let range = selectedTextRange else { return }
         let anchor = firstRect(for: range)
-        // 回顾模式（不允许标记）：只提供 Moji 查词，不显示高亮/划线。
+        // 回顾模式（不允许标记）：只提供 Moji 查词和问AI，不显示高亮/划线。
         guard allowMarking else {
-            presentToolbar(buttons: [
+            presentToolbar(buttons: withAskAI([
                 ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
-                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
-            ], anchor: anchor)
+            ]), anchor: anchor)
             return
         }
         // 选区若落在已有标记上：长按已标记的文字也要能取消（原来只有“点一下”
@@ -338,12 +385,11 @@ final class MarkableTextViewInternal: UITextView {
             $0.display.start < selEnd && $0.display.end > selStart
         }
         if overlapped.isEmpty {
-            presentToolbar(buttons: [
+            presentToolbar(buttons: withAskAI([
                 ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
                 ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
                 ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
-                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
-            ], anchor: anchor)
+            ]), anchor: anchor)
             return
         }
         if overlapped.count == 1,
@@ -351,21 +397,19 @@ final class MarkableTextViewInternal: UITextView {
            selStart >= pair.display.start, selEnd <= pair.display.end {
             // 选区完全落在单个标记内：可改样式 / 取消
             let toggleTitle = pair.original.kind == .highlight ? "改成划线" : "改成高亮"
-            presentToolbar(buttons: [
+            presentToolbar(buttons: withAskAI([
                 (toggleTitle, { [weak self] in self?.toggleMarkKind(pair.original) }),
                 ("取消标记", { [weak self] in self?.removeMark(pair.original) }),
                 ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
-                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
-            ], anchor: anchor)
+            ]), anchor: anchor)
             return
         }
         // 选区横跨多个标记或只盖住标记的一部分：只提供取消（删掉所有相交的标记）
         let targets = overlapped.map(\.original)
-        presentToolbar(buttons: [
+        presentToolbar(buttons: withAskAI([
             ("取消标记", { [weak self] in self?.removeMarks(targets) }),
             ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
-            ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
-        ], anchor: anchor)
+        ]), anchor: anchor)
     }
 
     func showMarkToolbar(for mark: TextMark) {
@@ -375,13 +419,40 @@ final class MarkableTextViewInternal: UITextView {
         presentToolbar(buttons: [
             (toggleTitle, { [weak self] in self?.toggleMarkKind(mark) }),
             ("取消标记", { [weak self] in self?.removeMark(mark) }),
-            ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
         ], anchor: anchor)
     }
 
     func hideToolbar() {
         toolbarView?.isHidden = true
         stopObservingScroll()
+        stopObservingOutsideTap()
+    }
+
+    // MARK: - 点工具栏以外关闭工具栏
+
+    /// 工具栏没有关闭按钮，点工具栏以外的地方即可关闭。
+    /// 在 window 上挂一个点按手势：点在工具栏上或文本框上时不接手
+    ///（工具栏按钮自己处理；点文本框是选词，由选区变化接管工具栏，
+    /// 避免把刚选的新词清掉）；点在其他地方时关闭工具栏并清掉选区。
+    /// cancelsTouchesInView = false，点选项等按钮时按钮本身照常响应。
+    private func startObservingOutsideTap(in window: UIWindow) {
+        guard outsideTapRecognizer == nil else { return }
+        let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleOutsideTap))
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = self
+        window.addGestureRecognizer(recognizer)
+        outsideTapRecognizer = recognizer
+    }
+
+    private func stopObservingOutsideTap() {
+        if let recognizer = outsideTapRecognizer {
+            recognizer.view?.removeGestureRecognizer(recognizer)
+            outsideTapRecognizer = nil
+        }
+    }
+
+    @objc private func handleOutsideTap() {
+        dismissToolbarAndSelection()
     }
 
     /// 外层 ScrollView（SwiftUI ScrollView 的 UIScrollView）：工具栏挂到 window 上后，
@@ -489,6 +560,7 @@ final class MarkableTextViewInternal: UITextView {
         toolbarView.isHidden = false
         window.bringSubviewToFront(toolbarView)
         startObservingScroll()
+        startObservingOutsideTap(in: window)
     }
 
     // MARK: - 标记操作
@@ -556,6 +628,18 @@ final class MarkableTextViewInternal: UITextView {
         }
     }
 
+    /// 点工具栏「问AI」：把选中的文本带到问AI页（输入框预填该文本）。
+    /// 不像 Moji 那样只取第一个词，AI 可以解释整句，所以整段选中文本都传过去。
+    private func requestAskAI() {
+        let selection = selectedRange
+        guard selection.length > 0, let onAskAI else { return }
+        let text = (currentText as NSString).substring(with: selection)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        dismissToolbarAndSelection()
+        onAskAI(text)
+    }
+
     /// 选区起点所在的第一个词（原生 tokenizer 按日文分词）；
     /// 拿不到时返回 nil，调用方改取选区前 10 个字。
     private func firstWord(in selection: NSRange) -> String? {
@@ -583,5 +667,25 @@ final class MarkableTextViewInternal: UITextView {
         selectedRange = NSRange(location: selectedRange.location, length: 0)
         resignFirstResponder()
         suppressSelectionHandling = false
+    }
+}
+
+// MARK: - 点工具栏以外关闭工具栏的手势代理
+
+extension MarkableTextViewInternal: UIGestureRecognizerDelegate {
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch
+    ) -> Bool {
+        guard gestureRecognizer === outsideTapRecognizer,
+              let window = self.window,
+              let toolbarView, !toolbarView.isHidden else { return false }
+        let point = touch.location(in: window)
+        // 点在工具栏上：不接手，让工具栏按钮自己处理
+        if toolbarView.frame.contains(point) { return false }
+        // 点在文本框上：不接手，让文本框处理选词
+        //（选区变化会自己接管工具栏；这里若接手，会把刚选的新词清掉）
+        let textFrameInWindow = convert(bounds, to: window)
+        if textFrameInWindow.contains(point) { return false }
+        return true
     }
 }
