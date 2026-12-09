@@ -14,6 +14,8 @@ import SwiftData
 struct JLPTN2PracticeApp: App {
     @StateObject private var bankStore = BankStore()
     @StateObject private var papersStore = PastPapersStore()
+    @StateObject private var router = AppRouter()
+    @StateObject private var aiSettings = AISettings()
     @Environment(\.scenePhase) private var scenePhase
 
     private let container: ModelContainer
@@ -43,6 +45,8 @@ struct JLPTN2PracticeApp: App {
             ContentView()
                 .environmentObject(bankStore)
                 .environmentObject(papersStore)
+                .environmentObject(router)
+                .environmentObject(aiSettings)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task {
