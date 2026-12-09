@@ -4,6 +4,8 @@
 // 点一下已标记的文字弹出：改成划线（或改成高亮）/ 取消标记 / ✕。
 // 系统复制/粘贴菜单一律屏蔽。标记按 UTF-16 字符偏移保存，同种重叠合并，
 // 高亮（黄底）与划线（红线）可叠加在同一段文字上。
+// “可选中”和“可标记”是分开的：回顾模式（allowMarking = false）也能选词，
+// 只是工具栏只显示「Moji辞書」+「✕」，不显示高亮/划线，复习时也能查词。
 
 import SwiftUI
 import UIKit
@@ -14,7 +16,9 @@ struct MarkableTextView: UIViewRepresentable {
     let text: String
     let font: UIFont
     let marks: [TextMark]
-    var interactive: Bool = true
+    /// 是否允许高亮/划线（练习模式 true；回顾模式 false，只允许选词查 Moji）。
+    /// 选词本身始终可用，不受这个开关影响。
+    var allowMarking: Bool = true
     var onMarksChanged: (([TextMark]) -> Void)?
     /// 点工具栏「Moji辞書」时回调选中的词（上层弹出查词卡片）；
     /// 为 nil 时直接走原来的跳转逻辑（打开 Moji App/网页）。
@@ -40,7 +44,7 @@ struct MarkableTextView: UIViewRepresentable {
     func updateUIView(_ uiView: MarkableTextViewInternal, context: Context) {
         uiView.onMarksChanged = onMarksChanged
         uiView.onMojiLookup = onMojiLookup
-        uiView.apply(text: text, font: font, marks: marks, interactive: interactive)
+        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking)
     }
 
     /// 关键：UITextView（isScrollEnabled = false）默认按内容固有尺寸上报宽度，
@@ -66,13 +70,13 @@ struct MarkableTextView: UIViewRepresentable {
 
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard let internalView = textView as? MarkableTextViewInternal,
-                  !internalView.suppressSelectionHandling,
-                  internalView.interactive
+                  !internalView.suppressSelectionHandling
             else { return }
             let selection = textView.selectedRange
             if selection.length > 0 {
                 internalView.showSelectionToolbar()
-            } else if let mark = internalView.mark(at: selection.location) {
+            } else if internalView.allowMarking,
+                      let mark = internalView.mark(at: selection.location) {
                 internalView.showMarkToolbar(for: mark)
             } else {
                 internalView.hideToolbar()
@@ -121,12 +125,13 @@ extension Font {
 
 extension UIColor {
     /// 高亮底色：黄色半透明。深色模式下用较低的透明度，
-    /// 让黄色在深底上呈暗金色，保证白色文字的对比度。
+    /// 让黄色在深底上呈暗金色，保证白色文字的对比度；
+    /// 浅色模式用 0.5，黄色更明显。
     static var markHighlight: UIColor {
         UIColor { trait in
             trait.userInterfaceStyle == .dark
                 ? UIColor.systemYellow.withAlphaComponent(0.35)
-                : UIColor.systemYellow.withAlphaComponent(0.35)
+                : UIColor.systemYellow.withAlphaComponent(0.5)
         }
     }
 }
@@ -163,8 +168,13 @@ extension TextMark {
 final class MarkableTextViewInternal: UITextView {
     var onMarksChanged: (([TextMark]) -> Void)?
     var onMojiLookup: ((String) -> Void)?
-    var interactive = true
+    /// 是否允许高亮/划线（回顾模式 false，只允许选词查 Moji）。
+    var allowMarking = true
     var suppressSelectionHandling = false
+
+    /// Moji 查词的选词长度上限：超过这么多字，Moji 接口查不到，
+    /// 只取选区里的第一个词查（见 requestMojiLookup）。
+    private static let mojiMaxWordLength = 10
 
     private(set) var currentMarks: [TextMark] = []
     private var currentText = ""
@@ -198,21 +208,23 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: 内容应用
 
-    func apply(text: String, font: UIFont, marks: [TextMark], interactive: Bool) {
-        self.interactive = interactive
-        self.isSelectable = interactive
+    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool) {
+        self.allowMarking = allowMarking
+        // 选词始终可用（回顾模式也能选词查 Moji），只看 allowMarking 决定
+        // 工具栏里有没有高亮/划线。
+        self.isSelectable = true
         let signature = [
             text,
             marks.map { "\($0.start)-\($0.end)-\($0.kind.rawValue)" }.joined(separator: ","),
             font.fontName,
             String(format: "%.1f", font.pointSize),
+            allowMarking ? "mark" : "lookup",
         ].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
         currentText = text
         currentFont = font
         currentMarks = marks
-        if !interactive { hideToolbar() }
         applyCurrentAttributes()
     }
 
@@ -286,6 +298,14 @@ final class MarkableTextViewInternal: UITextView {
     func showSelectionToolbar() {
         guard let range = selectedTextRange else { return }
         let anchor = firstRect(for: range)
+        // 回顾模式（不允许标记）：只提供 Moji 查词，不显示高亮/划线。
+        guard allowMarking else {
+            presentToolbar(buttons: [
+                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
+                ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
+            ], anchor: anchor)
+            return
+        }
         // 选区若落在已有标记上：长按已标记的文字也要能取消（原来只有“点一下”
         // 光标落在标记上才出现取消入口，长按选词时只有“高亮/划线”，无法取消）。
         let selection = selectedRange
@@ -434,18 +454,38 @@ final class MarkableTextViewInternal: UITextView {
     /// 点工具栏「Moji辞書」：有上层接手时弹出 App 内查词卡片；
     /// 没有接手时走原来的跳转逻辑（打开 Moji App/网页）。
     /// 查词卡片失败 / 未找到时的回落也走 openSelectedTextInMoji(word:)。
+    /// 选词太长（超过 mojiMaxWordLength 个字）时 Moji 接口查不到，
+    /// 只取选区里的第一个词查，查不到再由卡片提示换个短一点的词。
     private func requestMojiLookup() {
         let selection = selectedRange
         guard selection.length > 0 else { return }
-        let word = (currentText as NSString).substring(with: selection)
+        var word = (currentText as NSString).substring(with: selection)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !word.isEmpty else { return }
+        if word.count > Self.mojiMaxWordLength {
+            word = firstWord(in: selection) ?? String(word.prefix(Self.mojiMaxWordLength))
+        }
         dismissToolbarAndSelection()
         if let onMojiLookup {
             onMojiLookup(word)
         } else {
             openSelectedTextInMoji(word: word)
         }
+    }
+
+    /// 选区起点所在的第一个词（原生 tokenizer 按日文分词）；
+    /// 拿不到时返回 nil，调用方改取选区前 10 个字。
+    private func firstWord(in selection: NSRange) -> String? {
+        guard let start = position(from: beginningOfDocument, offset: selection.location),
+              let tokenRange = tokenizer.rangeEnclosingPosition(
+                  start, with: .word, inDirection: .storage(.forward)) else { return nil }
+        let startOffset = offset(from: beginningOfDocument, to: tokenRange.start)
+        let endOffset = offset(from: beginningOfDocument, to: tokenRange.end)
+        guard startOffset >= 0, endOffset > startOffset else { return nil }
+        let word = (currentText as NSString)
+            .substring(with: NSRange(location: startOffset, length: endOffset - startOffset))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return word.isEmpty ? nil : word
     }
 
     /// 在 Moji辞書中打开一个词：先尝试已安装的 Moji辞書 App，
