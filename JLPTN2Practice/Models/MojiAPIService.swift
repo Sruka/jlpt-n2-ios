@@ -31,10 +31,51 @@ struct MojiExample {
     let chinese: String?
 }
 
+/// 搜索候选：search-all 可能返回多个同音/同形词（如 かける 有 5 个），
+/// 卡片顶部显示候选列表，点一下切换详情。
+struct MojiCandidate {
+    let targetId: String
+    let title: String       // 如“掛ける | かける ⓪”
+    let excerpt: String?    // 词性 + 中文短释
+}
+
 enum MojiAPIService {
     private static let baseURLString = AppConfig.mojiAPIBaseURLString
     private static let applicationId = AppConfig.mojiAPIApplicationId
     private static let searchTypes = ["102", "103", "106", "431"]
+
+    /// 查词内存缓存（最近 20 个词）：同一词反复查不再请求接口；
+    /// tts-fetch 匿名拿不到音频的结论也随词条一起缓存，不会反复调。
+    /// 只缓存“查到 / 未找到”，失败（网络/解析错误）不缓存，下次再试。
+    private static var lookupCache: [String: CacheEntry] = [:]
+    private static var lookupCacheOrder: [String] = []
+    private static let lookupCacheLimit = 20
+    private static let cacheLock = NSLock()
+
+    private struct CacheEntry {
+        let entry: MojiEntry?          // nil = 查过，不存在
+        let candidates: [MojiCandidate]
+    }
+
+    private static func cachedLookup(for word: String) -> Outcome? {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        guard let cached = lookupCache[word] else { return nil }
+        if let entry = cached.entry {
+            return .found(entry: entry, candidates: cached.candidates)
+        }
+        return .notFound
+    }
+
+    private static func cacheLookup(word: String, entry: MojiEntry?, candidates: [MojiCandidate]) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        if lookupCache[word] == nil { lookupCacheOrder.append(word) }
+        lookupCache[word] = CacheEntry(entry: entry, candidates: candidates)
+        while lookupCacheOrder.count > lookupCacheLimit {
+            lookupCache.removeValue(forKey: lookupCacheOrder.removeFirst())
+        }
+    }
 
     /// 远程请求专用 session：10 秒超时。
     private static let session: URLSession = {
@@ -45,31 +86,44 @@ enum MojiAPIService {
 
     /// 查词结果：查到 / 未找到 / 失败（网络或解析错误）。
     enum Outcome {
-        case found(MojiEntry)
+        case found(entry: MojiEntry, candidates: [MojiCandidate])
         case notFound
         case failed(Error)
     }
 
     /// 查一个词：搜索 → 详情 → 发音（发音与详情并行拉，
     /// 发音失败时 audioURL 为 nil，不影响词条本身）。
+    /// 有缓存时直接返回，不再请求接口。
     static func lookup(word: String) async -> Outcome {
+        if let cached = cachedLookup(for: word) { return cached }
         do {
-            guard let targetId = try await search(word: word) else { return .notFound }
+            let candidates = try await search(word: word)
+            guard !candidates.isEmpty else {
+                cacheLookup(word: word, entry: nil, candidates: [])
+                return .notFound
+            }
+            let targetId = candidates[0].targetId
             async let audioURL = fetchAudioURL(targetId: targetId)
-            guard var entry = try await fetchWord(targetId: targetId) else { return .notFound }
+            guard var entry = try await fetchWord(targetId: targetId) else {
+                cacheLookup(word: word, entry: nil, candidates: candidates)
+                return .notFound
+            }
             entry.audioURL = await audioURL
-            return .found(entry)
+            cacheLookup(word: word, entry: entry, candidates: candidates)
+            return .found(entry: entry, candidates: candidates)
         } catch {
             return .failed(error)
         }
     }
 
-    /// 搜索：返回首条结果的 targetId；无结果返回 nil。
-    static func search(word: String) async throws -> String? {
+    /// 搜索：返回全部候选（按 Moji 的排序）；无结果返回空数组。
+    static func search(word: String) async throws -> [MojiCandidate] {
         let response: SearchResponse = try await post(
             function: "search-all",
             body: ["types": searchTypes, "text": word])
-        return response.result.result.word?.searchResult?.first?.targetId
+        return (response.result.result.word?.searchResult ?? []).map { hit in
+            MojiCandidate(targetId: hit.targetId, title: hit.title ?? "", excerpt: hit.excerpt)
+        }
     }
 
     /// 详情：取回词条并精简成 MojiEntry（不含发音）；词条为空返回 nil。
