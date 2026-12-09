@@ -79,10 +79,12 @@ enum AppConfig {
     static func openWordInMoji(_ word: String) -> Bool {
         if let appURL = mojiAppSearchURL(for: word),
            UIApplication.shared.canOpenURL(appURL) {
-            return UIApplication.shared.open(appURL)
+            UIApplication.shared.open(appURL, options: [:], completionHandler: nil)
+            return true
         }
         if let webURL = mojiWebSearchURL(for: word) {
-            return UIApplication.shared.open(webURL)
+            UIApplication.shared.open(webURL, options: [:], completionHandler: nil)
+            return true
         }
         return false
     }
