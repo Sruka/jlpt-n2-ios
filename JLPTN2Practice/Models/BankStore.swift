@@ -1,6 +1,7 @@
 // BankStore.swift
 // 题库加载：内置 → 缓存的远程题库 → 启动 / 回到前台时异步拉取远程题库。
-// 拉取失败或无网时静默兜底，不阻塞界面、不弹提示；
+// 拉取失败时静默用缓存或内置题库兜底，不阻塞界面；
+// 只有确认 GitHub 连不上时才弹提示（自动同步弹提示，手动同步写进结果文案）。
 // 拉取成功且校验通过后，@Published 的 bank 会更新，首页今日题集自动刷新。
 
 import Foundation
@@ -83,28 +84,33 @@ final class BankStore: ObservableObject {
         UserDefaults.standard.set(false, forKey: Self.pendingKey)
     }
 
-    /// 回到前台时刷新远程题库，距上次成功不足 minInterval 时跳过。
+    /// 回到前台时刷新远程题库，距上次成功不足 minInterval 时跳过（返回 nil）。
     /// 失败不占节流窗口：失败后只等 retryInterval（默认 15 分钟）就可再试。
+    /// 返回本次同步的结果（跳过时返回 nil），供调用方在 GitHub 不可达时提示。
+    @discardableResult
     func refreshIfStale(
         minInterval: TimeInterval = 6 * 3600, retryInterval: TimeInterval = 15 * 60
-    ) async {
-        if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return }
-        if let failure = lastFailure, Date().timeIntervalSince(failure) < retryInterval { return }
-        switch await refreshFromRemote() {
+    ) async -> SyncResult? {
+        if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return nil }
+        if let failure = lastFailure, Date().timeIntervalSince(failure) < retryInterval { return nil }
+        let result = await refreshFromRemote()
+        switch result {
         case .updated, .unchanged:
             lastAttempt = Date()
             lastFailure = nil
-        case .networkFailed, .invalidBank, .shrunk:
+        case .networkFailed, .invalidBank, .shrunk, .githubUnreachable:
             lastFailure = Date()
         }
+        return result
     }
 
     /// 手动同步的结果（供“我的”页的同步按钮显示）。
     /// 失败原因分开：网络失败 / 校验失败 / 题库缩水，文案照实写。
-    enum SyncResult {
+    enum SyncResult: Equatable {
         case updated(sets: Int, questions: Int)  // 拉到了新题库并已应用
         case unchanged                            // 远程题库与当前一致，无需更新
-        case networkFailed                        // 全部源都拉取/解析失败
+        case networkFailed                        // 全部源都拉取/解析失败（但 GitHub 能连上）
+        case githubUnreachable                    // 探测确认 GitHub 连不上（国内网络常见）
         case invalidBank(reason: String)          // 远程题库校验没通过
         case shrunk                               // 远程题库套数比当前少（疑似误推送）
 
@@ -117,6 +123,8 @@ final class BankStore: ObservableObject {
                 return "已是最新，无需更新。"
             case .networkFailed:
                 return "同步失败：网络不通或服务器无响应，请检查网络后重试。"
+            case .githubUnreachable:
+                return "同步失败：无法连接到 GitHub，请检查网络。国内网络有时无法直接访问 GitHub，可以稍后再试或换个网络。"
             case .invalidBank(let reason):
                 return "同步失败：题库校验没通过（\(reason)），已保留旧题库。"
             case .shrunk:
@@ -159,10 +167,31 @@ final class BankStore: ObservableObject {
                 }
                 return .updated(sets: merged.sets.count, questions: merged.questions.count)
             } catch {
-                continue // 该源失败：换下一个源；都失败则报网络失败
+                continue // 该源失败：换下一个源；都失败则探一下 GitHub 再报
             }
         }
+        // 全部源都失败：探一下 GitHub 是否可达，区分“GitHub 访问问题”
+        // 还是别的网络问题；探测本身不抛异常、不阻塞界面。
+        let githubReachable = await Self.isGitHubReachable()
+        if !githubReachable {
+            return .githubUnreachable
+        }
         return .networkFailed
+    }
+
+    /// GitHub 可达性探测：向 api.github.com 发一个 GET 请求（5 秒超时），
+    /// 判断是不是 GitHub 访问问题。收到任何 HTTP 响应即为可达；
+    /// 请求失败 / 超时即为不可达。探测本身不抛异常，失败只返回 false。
+    static func isGitHubReachable() async -> Bool {
+        guard let url = URL(string: AppConfig.githubProbeURLString) else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            return response is HTTPURLResponse
+        } catch {
+            return false
+        }
     }
 
     /// 从一个 manifest 源拉取并合并全部周文件（任一文件失败即整体失败）。
