@@ -16,6 +16,7 @@ struct QuestionCardView: View {
     var onAnswer: ((Int) -> Void)?
 
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var router: AppRouter
 
     /// 正在查词的词（点工具栏「Moji辞書」时由 MarkableTextView 回调进来），
     /// 弹出 Moji 查词卡片；为空时不弹。
@@ -23,6 +24,23 @@ struct QuestionCardView: View {
     @State private var isMojiCardPresented = false
 
     private var category: CategoryInfo { question.category }
+
+    /// 关键句（显示解析时用）：解析开头的 "..." 引用句，
+    /// 一般是长文章里支撑答案的那句原文；在文章/题干里标淡蓝底。
+    /// 只在已作答（显示解析）时算，没作答时不标，避免提前泄露答案依据。
+    /// 找不到 "..." 引用或引用太短时返回 nil，不标。
+    private var keySentence: String? {
+        guard answer != nil else { return nil }
+        let explanation = question.explanation
+        guard let start = explanation.firstIndex(of: "\""),
+              let afterStart = explanation.index(start, offsetBy: 1, limitedBy: explanation.endIndex),
+              let end = explanation[afterStart...].firstIndex(of: "\"")
+        else { return nil }
+        let quote = String(explanation[afterStart..<end])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard quote.count >= 4 else { return nil }
+        return quote
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -84,6 +102,7 @@ struct QuestionCardView: View {
             text: passage,
             font: .questionPassage,
             marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "passage"),
+            keyHighlightText: keySentence,
             allowMarking: interactive,
             onMarksChanged: { marks in
                 PracticeData.saveMarks(
@@ -93,6 +112,9 @@ struct QuestionCardView: View {
             onMojiLookup: { word in
                 mojiLookupWord = word
                 isMojiCardPresented = true
+            },
+            onAskAI: { text in
+                router.askAI(with: text)
             }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,6 +130,7 @@ struct QuestionCardView: View {
             text: question.displayStem,
             font: .questionStem,
             marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "stem"),
+            keyHighlightText: keySentence,
             allowMarking: interactive,
             onMarksChanged: { marks in
                 PracticeData.saveMarks(
@@ -117,6 +140,9 @@ struct QuestionCardView: View {
             onMojiLookup: { word in
                 mojiLookupWord = word
                 isMojiCardPresented = true
+            },
+            onAskAI: { text in
+                router.askAI(with: text)
             }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,7 +236,7 @@ struct QuestionCardView: View {
             Text("解析")
                 .font(.headline)
             // 解析用可选中文本（回顾模式：只选词查 Moji，不显示高亮/划线），
-            // 解析里引用的日文词也能选中查 Moji；之前是纯 Text，选不了词。
+            // 解析里引用的日文词也能选中查 Moji、问AI；之前是纯 Text，选不了词。
             MarkableTextView(
                 text: question.explanation,
                 font: UIFont.preferredFont(forTextStyle: .body),
@@ -220,6 +246,9 @@ struct QuestionCardView: View {
                 onMojiLookup: { word in
                     mojiLookupWord = word
                     isMojiCardPresented = true
+                },
+                onAskAI: { text in
+                    router.askAI(with: text)
                 }
             )
             .frame(maxWidth: .infinity, alignment: .leading)
