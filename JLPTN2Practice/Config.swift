@@ -43,6 +43,10 @@ enum AppConfig {
         remotePastPapersURLStrings.compactMap(URL.init(string:))
     }
 
+    /// GitHub 可达性探测地址：同步拉取失败时用它判断是不是 GitHub 访问问题。
+    /// 轻量接口，GET 只返回一小段 JSON。
+    static let githubProbeURLString = "https://api.github.com"
+
     // MARK: - Moji辞書跳转
 
     /// Moji辞書 App 的 URL scheme（与 App Store 上的应用名 MOJisho 一致）。
