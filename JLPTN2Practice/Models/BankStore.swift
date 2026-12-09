@@ -52,8 +52,13 @@ final class BankStore: ObservableObject {
         return URLSession(configuration: config)
     }()
 
-    /// 上次尝试拉取远程题库的时间（用于前台刷新节流）。
+    /// 上次成功拉取远程题库的时间（用于前台刷新节流）。
+    /// 只有成功才更新；失败不更新（见 refreshIfStale）。
     private var lastAttempt: Date?
+
+    /// 上次拉取失败的时间：失败后 15 分钟内不再自动重试，
+    /// 避免没网时每次回到前台都白拉一次。
+    private var lastFailure: Date?
 
     init() {
         // 断路器：上次应用远程题库后没撑到“健康”，先丢弃缓存再走正常流程。
@@ -78,18 +83,46 @@ final class BankStore: ObservableObject {
         UserDefaults.standard.set(false, forKey: Self.pendingKey)
     }
 
-    /// 回到前台时刷新远程题库，距上次尝试不足 minInterval 时跳过。
-    func refreshIfStale(minInterval: TimeInterval = 6 * 3600) async {
+    /// 回到前台时刷新远程题库，距上次成功不足 minInterval 时跳过。
+    /// 失败不占节流窗口：失败后只等 retryInterval（默认 15 分钟）就可再试。
+    func refreshIfStale(
+        minInterval: TimeInterval = 6 * 3600, retryInterval: TimeInterval = 15 * 60
+    ) async {
         if let last = lastAttempt, Date().timeIntervalSince(last) < minInterval { return }
-        lastAttempt = Date()
-        await refreshFromRemote()
+        if let failure = lastFailure, Date().timeIntervalSince(failure) < retryInterval { return }
+        switch await refreshFromRemote() {
+        case .updated, .unchanged:
+            lastAttempt = Date()
+            lastFailure = nil
+        case .networkFailed, .invalidBank, .shrunk:
+            lastFailure = Date()
+        }
     }
 
     /// 手动同步的结果（供“我的”页的同步按钮显示）。
+    /// 失败原因分开：网络失败 / 校验失败 / 题库缩水，文案照实写。
     enum SyncResult {
         case updated(sets: Int, questions: Int)  // 拉到了新题库并已应用
         case unchanged                            // 远程题库与当前一致，无需更新
-        case failed                               // 全部源都失败 / 校验失败 / 题库缩水
+        case networkFailed                        // 全部源都拉取/解析失败
+        case invalidBank(reason: String)          // 远程题库校验没通过
+        case shrunk                               // 远程题库套数比当前少（疑似误推送）
+
+        /// 给用户看的同步结果文案（失败原因照实写，不甩锅给网络）。
+        var message: String {
+            switch self {
+            case .updated(let sets, let questions):
+                return "已更新到 \(sets) 套 · \(questions) 题。"
+            case .unchanged:
+                return "已是最新，无需更新。"
+            case .networkFailed:
+                return "同步失败：网络不通或服务器无响应，请检查网络后重试。"
+            case .invalidBank(let reason):
+                return "同步失败：题库校验没通过（\(reason)），已保留旧题库。"
+            case .shrunk:
+                return "同步失败：远程题库套数比当前少（可能误推送），已保留旧题库。"
+            }
+        }
     }
 
     /// 拉取远程题库：先拉 manifest，再并行拉各周文件合并。
@@ -106,8 +139,10 @@ final class BankStore: ObservableObject {
         for manifestURL in AppConfig.remoteManifestURLs {
             do {
                 let merged = try await Self.fetchRemoteBank(manifestURL: manifestURL)
-                guard BankValidator.isValid(merged) else { return .failed }
-                guard merged.sets.count >= bank.sets.count else { return .failed } // 误推送导致题库变少时拒绝
+                if let reason = BankValidator.validationError(merged) {
+                    return .invalidBank(reason: reason)
+                }
+                guard merged.sets.count >= bank.sets.count else { return .shrunk } // 误推送导致题库变少时拒绝
                 // 缓存存合并后的题库（编码后写 questions-remote.json）；
                 // 与缓存字节一致即为“已是最新”（含题目修正后题数不变的情况）。
                 let encoder = JSONEncoder()
@@ -124,10 +159,10 @@ final class BankStore: ObservableObject {
                 }
                 return .updated(sets: merged.sets.count, questions: merged.questions.count)
             } catch {
-                continue // 该源失败：换下一个源；都失败则静默兜底
+                continue // 该源失败：换下一个源；都失败则报网络失败
             }
         }
-        return .failed
+        return .networkFailed
     }
 
     /// 从一个 manifest 源拉取并合并全部周文件（任一文件失败即整体失败）。
@@ -206,26 +241,40 @@ final class BankStore: ObservableObject {
 /// correctIndex 在范围内、answerText 与 options[correctIndex] 一致（去空白后）、
 /// setDate 能解析；至少能分出 1 套，且每套恰好 10 题。
 enum BankValidator {
-    static func isValid(_ bank: QuestionBank) -> Bool {
-        guard bank.meta != nil, !bank.questions.isEmpty else { return false }
+    /// 校验失败时返回原因（供同步文案照实显示）；通过返回 nil。
+    static func validationError(_ bank: QuestionBank) -> String? {
+        guard bank.meta != nil else { return "题库没有 meta" }
+        guard !bank.questions.isEmpty else { return "题库没有题目" }
         var seen = Set<String>()
         for q in bank.questions {
-            guard seen.insert(q.id).inserted,                       // id 唯一
-                  !q.id.isEmpty,
-                  ["A", "B", "C", "D", "E", "F"].contains(q.group),
-                  !q.groupName.isEmpty,
-                  !q.stem.isEmpty,
-                  q.options.count == 4,
-                  (0..<4).contains(q.correctIndex),
-                  q.options[q.correctIndex].trimmingCharacters(in: .whitespacesAndNewlines)
-                      == q.answerText.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !q.answerText.isEmpty,
-                  !q.explanation.isEmpty,
-                  !q.setDate.isEmpty,
-                  AppConfig.setDateFormatter.date(from: q.setDate) != nil
-            else { return false }
+            if !seen.insert(q.id).inserted { return "\(q.id)：题号重复" }
+            if q.id.isEmpty { return "有题目缺少题号" }
+            if !["A", "B", "C", "D", "E", "F"].contains(q.group) {
+                return "\(q.id)：类别 \(q.group) 不在 A–F 内"
+            }
+            if q.groupName.isEmpty { return "\(q.id)：缺少类别名" }
+            if q.stem.isEmpty { return "\(q.id)：题干为空" }
+            if q.options.count != 4 { return "\(q.id)：选项不是 4 项" }
+            if !(0..<4).contains(q.correctIndex) { return "\(q.id)：correctIndex 越界" }
+            if q.options[q.correctIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+                != q.answerText.trimmingCharacters(in: .whitespacesAndNewlines) {
+                return "\(q.id)：答案文本与选项不一致"
+            }
+            if q.answerText.isEmpty { return "\(q.id)：答案文本为空" }
+            if q.explanation.isEmpty { return "\(q.id)：解析为空" }
+            if q.setDate.isEmpty { return "\(q.id)：缺少 setDate" }
+            if AppConfig.setDateFormatter.date(from: q.setDate) == nil {
+                return "\(q.id)：setDate \(q.setDate) 不是合法日期"
+            }
         }
-        guard !bank.sets.isEmpty else { return false }
-        return bank.sets.allSatisfy { $0.questions.count == 10 }    // 每套 10 题
+        guard !bank.sets.isEmpty else { return "题库分不出任何一套" }
+        for set in bank.sets where set.questions.count != 10 {
+            return "\(set.setDate) 套只有 \(set.questions.count) 题（应为 10 题）"
+        }
+        return nil
+    }
+
+    static func isValid(_ bank: QuestionBank) -> Bool {
+        validationError(bank) == nil
     }
 }
