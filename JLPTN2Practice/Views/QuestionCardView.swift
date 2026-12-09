@@ -84,7 +84,7 @@ struct QuestionCardView: View {
             text: passage,
             font: .questionPassage,
             marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "passage"),
-            interactive: interactive,
+            allowMarking: interactive,
             onMarksChanged: { marks in
                 PracticeData.saveMarks(
                     context: modelContext, questionID: question.id,
@@ -108,7 +108,7 @@ struct QuestionCardView: View {
             text: question.displayStem,
             font: .questionStem,
             marks: PracticeData.marks(from: allMarks, questionID: question.id, field: "stem"),
-            interactive: interactive,
+            allowMarking: interactive,
             onMarksChanged: { marks in
                 PracticeData.saveMarks(
                     context: modelContext, questionID: question.id,
