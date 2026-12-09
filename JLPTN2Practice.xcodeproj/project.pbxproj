@@ -27,6 +27,7 @@
 		90343180422A498BBEA13AE6 /* Views/ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */; };
 		87A31F449736195D9EBC52A5 /* Views/CalendarHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37CC2F0C73A46B0C73B5C44D /* Views/CalendarHistoryView.swift */; };
 		37A803EBC336F9CEE69D9819 /* Views/MojiLookupCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982D689F2E9E135A5D1793ED /* Views/MojiLookupCardView.swift */; };
+		E75710F0CFA45854D4D79D1F /* JLPTN2PracticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49465D718411A4F7A326C350 /* JLPTN2PracticeTests.swift */; };
 		F79FD4BC60DCAF41AF945E86 /* Questions in Resources */ = {isa = PBXBuildFile; fileRef = C7C3476A815940C268FF55B4 /* Questions */; };
 		DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31622F5DB5AF44890238D799 /* Assets.xcassets */; };
 		528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */; };
@@ -55,6 +56,8 @@
 		CAA1E5A70B2B471F9CE1405F /* Views/ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		37CC2F0C73A46B0C73B5C44D /* Views/CalendarHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarHistoryView.swift; sourceTree = "<group>"; };
 		982D689F2E9E135A5D1793ED /* Views/MojiLookupCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiLookupCardView.swift; sourceTree = "<group>"; };
+		49465D718411A4F7A326C350 /* JLPTN2PracticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JLPTN2PracticeTests.swift; sourceTree = "<group>"; };
+		A7B94221910C2C3C50669750 /* JLPTN2PracticeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = JLPTN2PracticeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		06CABE0B2A16903D10B9D8EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C7C3476A815940C268FF55B4 /* Questions */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Questions; sourceTree = "<group>"; };
 		BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-Regular.ttf; sourceTree = "<group>"; };
@@ -65,12 +68,15 @@
 /* Begin PBXFrameworksBuildPhase section */
 		424153ED3CD079DB4DB459AF /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 		); runOnlyForDeploymentPostprocessing = 0; };
+		D4DE29A793E11E3B6065B6E3 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		B9340614599AB78F485950C7 = {isa = PBXGroup; children = (
 				82CF2A43A7100F086D7FCFDD /* JLPTN2Practice */,
 				C7C3476A815940C268FF55B4 /* Questions */,
+				8B03A6F02D25C0220825EBA7 /* Tests */,
 				547D009064F7C3F13BEF3460 /* Products */,
 		); sourceTree = "<group>"; };
 		82CF2A43A7100F086D7FCFDD /* JLPTN2Practice */ = {isa = PBXGroup; children = (
@@ -108,8 +114,12 @@
 				BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */,
 				9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */,
 		); path = Fonts; sourceTree = "<group>"; };
+		8B03A6F02D25C0220825EBA7 /* Tests */ = {isa = PBXGroup; children = (
+				49465D718411A4F7A326C350 /* JLPTN2PracticeTests.swift */,
+		); path = Tests; sourceTree = "<group>"; };
 		547D009064F7C3F13BEF3460 /* Products */ = {isa = PBXGroup; children = (
 				075F59559005FDE975752F66 /* JLPTN2Practice.app */,
+				A7B94221910C2C3C50669750 /* JLPTN2PracticeTests.xctest */,
 		); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
@@ -121,11 +131,20 @@
 		); buildRules = (
 		); dependencies = (
 		); name = JLPTN2Practice; productName = JLPTN2Practice; productReference = 075F59559005FDE975752F66 /* JLPTN2Practice.app */; productType = "com.apple.product-type.application"; };
+		808540783A0C08B3B3B5AEE4 /* JLPTN2PracticeTests */ = {isa = PBXNativeTarget; buildConfigurationList = 0A7DC0C2B9C825DB5BF8C470 /* Build configuration list for PBXNativeTarget "JLPTN2PracticeTests" */; buildPhases = (
+				4E03BBD045380CE0EFB53C88 /* Sources */,
+				D4DE29A793E11E3B6065B6E3 /* Frameworks */,
+				1988DAE022A2A46E29DCB792 /* Resources */,
+		); buildRules = (
+		); dependencies = (
+				0441B86FDBA446C77953A134 /* PBXTargetDependency */,
+		); name = JLPTN2PracticeTests; productName = JLPTN2PracticeTests; productReference = A7B94221910C2C3C50669750 /* JLPTN2PracticeTests.xctest */; productType = "com.apple.product-type.bundle.unit-test"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; TargetAttributes = {E3435DDA2687639586BF0B70 = {CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "JLPTN2Practice" */; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = B9340614599AB78F485950C7; productRefGroup = 547D009064F7C3F13BEF3460 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; TargetAttributes = {E3435DDA2687639586BF0B70 = {CreatedOnToolsVersion = 26.0; }; 808540783A0C08B3B3B5AEE4 = {CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "JLPTN2Practice" */; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = B9340614599AB78F485950C7; productRefGroup = 547D009064F7C3F13BEF3460 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (
 				E3435DDA2687639586BF0B70 /* JLPTN2Practice */,
+				808540783A0C08B3B3B5AEE4 /* JLPTN2PracticeTests */,
 		); };
 /* End PBXProject section */
 
@@ -135,6 +154,8 @@
 				528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */,
 				2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */,
 				DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
+		1988DAE022A2A46E29DCB792 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
@@ -161,7 +182,18 @@
 				87A31F449736195D9EBC52A5 /* Views/CalendarHistoryView.swift in Sources */,
 				37A803EBC336F9CEE69D9819 /* Views/MojiLookupCardView.swift in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
+		4E03BBD045380CE0EFB53C88 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				E75710F0CFA45854D4D79D1F /* JLPTN2PracticeTests.swift in Sources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0441B86FDBA446C77953A134 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = E3435DDA2687639586BF0B70 /* JLPTN2Practice */; targetProxy = 07C6C5AA28883A084259D8FA /* PBXContainerItemProxy */; };
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		07C6C5AA28883A084259D8FA /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */; proxyType = 1; remoteGlobalIDString = E3435DDA2687639586BF0B70; remoteInfo = JLPTN2Practice; };
+/* End PBXContainerItemProxy section */
 
 /* Begin XCBuildConfiguration section */
 		35D0387E8A36F09B2F1874B0 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
@@ -279,7 +311,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -289,7 +321,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.3;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -310,7 +342,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -320,7 +352,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.3;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -334,6 +366,40 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				VALIDATE_PRODUCT = YES;
 			}; name = Release; };
+		084DE794E39FD332B363B64B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 13;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/JLPTN2Practice.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/JLPTN2Practice";
+			}; name = Debug; };
+		FD35F61BA723AC6A91A5FC53 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 13;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/JLPTN2Practice.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/JLPTN2Practice";
+			}; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -344,6 +410,10 @@
 		F2F62AAE534BA46EC59716F3 /* Build configuration list for PBXNativeTarget "JLPTN2Practice" */ = {isa = XCConfigurationList; buildConfigurations = (
 				ADCEC035C6F98F8FBC76DFAE /* Debug */,
 				2C83AA7168667E76071B68EB /* Release */,
+		); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		0A7DC0C2B9C825DB5BF8C470 /* Build configuration list for PBXNativeTarget "JLPTN2PracticeTests" */ = {isa = XCConfigurationList; buildConfigurations = (
+				084DE794E39FD332B363B64B /* Debug */,
+				FD35F61BA723AC6A91A5FC53 /* Release */,
 		); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
