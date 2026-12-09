@@ -1,8 +1,9 @@
 // MojiLookupCardView.swift
 // Moji辞書弹窗卡片：在 App 内显示查词结果，不跳出去。
 // 词、假名读音、声调 + 发音喇叭；词性 + 中文短释；分义项；例句；底部「在 Moji 打开」。
-// 状态：加载中 / 查到 / 未找到。接口失败时不显示错误页，
-// 直接回落到打开 Moji App/网页（与原来点「Moji辞書」的跳转行为一致）。
+// 搜索到多个候选（如 かける）时顶部显示候选列表，点一下切换详情。
+// 状态：加载中 / 查到 / 未找到 / 失败。接口失败时自动跳转到 Moji App/网页
+// （用户决定）；只有跳转本身打不开时，才在卡片里显示错误 + 重试。
 // 发音：只有拿到真实的 Moji 音频地址时才显示喇叭按钮；
 // 拿不到或播放失败就藏起来，绝不用语音合成冒充 Moji 发音。
 
@@ -19,19 +20,28 @@ struct MojiLookupCardView: View {
         case loading
         case found(MojiEntry)
         case notFound
+        case failed
     }
     @State private var lookupState: LookupState = .loading
+    /// 搜索候选（多于 1 条时卡片顶部显示，可切换）；当前选中的词条 id。
+    @State private var candidates: [MojiCandidate] = []
+    @State private var selectedTargetId: String?
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle("Moji辞書")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("关闭") { dismiss() }
-                    }
+            VStack(spacing: 0) {
+                if candidates.count > 1 {
+                    candidateBar
                 }
+                content
+            }
+            .navigationTitle("Moji辞書")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
         }
         .task { await lookup() }
         .onDisappear { audioPlayer.stop() }
@@ -51,21 +61,89 @@ struct MojiLookupCardView: View {
             foundView(entry)
         case .notFound:
             notFoundView
+        case .failed:
+            failedView
+        }
+    }
+
+    // MARK: - 候选切换
+
+    /// 多个候选时的横向列表（只显示词本身，点一下切换详情）。
+    private var candidateBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(candidates, id: \.targetId) { candidate in
+                    let isSelected = candidate.targetId == selectedTargetId
+                    Button {
+                        Task { await selectCandidate(candidate) }
+                    } label: {
+                        Text(candidateTitle(candidate))
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(isSelected ? Color.accentColor : Color(.systemGray5))
+                            .foregroundStyle(isSelected ? .white : .primary)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+    }
+
+    /// 候选标题是“词 | 假名 音调”格式，列表里只显示词本身。
+    private func candidateTitle(_ candidate: MojiCandidate) -> String {
+        candidate.title.split(separator: "|").first
+            .map { String($0).trimmingCharacters(in: .whitespaces) }
+            ?? candidate.title
+    }
+
+    /// 切换候选：拉该候选的详情 + 发音；失败时保持当前词条，不跳出去。
+    private func selectCandidate(_ candidate: MojiCandidate) async {
+        guard candidate.targetId != selectedTargetId else { return }
+        guard case .found(let current) = lookupState else { return }
+        let previousTargetId = selectedTargetId
+        selectedTargetId = candidate.targetId
+        lookupState = .loading
+        do {
+            async let audioURL = MojiAPIService.fetchAudioURL(targetId: candidate.targetId)
+            guard var entry = try await MojiAPIService.fetchWord(targetId: candidate.targetId) else {
+                lookupState = .found(current)
+                selectedTargetId = previousTargetId
+                return
+            }
+            entry.audioURL = await audioURL
+            lookupState = .found(entry)
+        } catch {
+            lookupState = .found(current)
+            selectedTargetId = previousTargetId
         }
     }
 
     // MARK: - 查词
 
     private func lookup() async {
+        lookupState = .loading
         switch await MojiAPIService.lookup(word: word) {
-        case .found(let entry):
+        case .found(let entry, let foundCandidates):
+            candidates = foundCandidates
+            selectedTargetId = entry.targetId
             lookupState = .found(entry)
         case .notFound:
+            candidates = []
+            selectedTargetId = nil
             lookupState = .notFound
         case .failed:
-            // 接口失败：回落到打开 Moji App/网页，不显示错误页。
-            AppConfig.openWordInMoji(word)
-            dismiss()
+            // 用户决定：查词失败时自动跳转到 Moji辞書（App/网页）。
+            // 只有跳转本身打不开时，才在卡片里显示错误。
+            if AppConfig.openWordInMoji(word) {
+                dismiss()
+            } else {
+                lookupState = .failed
+            }
         }
     }
 
@@ -176,7 +254,9 @@ struct MojiLookupCardView: View {
                 .foregroundStyle(.secondary)
             Text("未找到「\(word)」")
                 .font(.headline)
-            Text("Moji辞書里没有这个词，换个词试试，或去 Moji 网页搜索。")
+            Text(word.count > 10
+                 ? "选词太长了，换个短一点的词试试。"
+                 : "Moji辞書里没有这个词，换个词试试，或去 Moji 网页搜索。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -185,6 +265,34 @@ struct MojiLookupCardView: View {
                 dismiss()
             }
             .buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - 失败（自动跳转打不开时才显示）
+
+    private var failedView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text("查词失败")
+                .font(.headline)
+            Text("没能打开 Moji辞書，请检查网络后重试。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("重试") {
+                Task { await lookup() }
+            }
+            .buttonStyle(.borderedProminent)
+            Button("在 Moji 中搜索") {
+                if AppConfig.openWordInMoji(word) {
+                    dismiss()
+                }
+            }
+            .buttonStyle(.bordered)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
