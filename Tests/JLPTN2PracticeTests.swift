@@ -23,7 +23,7 @@ final class JLPTN2PracticeTests: XCTestCase {
             id: id, group: group, groupName: "词汇",
             setDate: setDate, stem: "题干 \(id)",
             options: opts, correctIndex: correctIndex,
-            answerText: opts[correctIndex], explanation: "解析",
+            answerText: opts[correctIndex], explanation: "解析", difficulty: nil,
             passage: nil, question: nil, instruction: nil, format: nil, sourceFile: nil)
     }
 
@@ -97,7 +97,8 @@ final class JLPTN2PracticeTests: XCTestCase {
             id: first.id, group: first.group, groupName: first.groupName,
             setDate: first.setDate, stem: first.stem, options: first.options,
             correctIndex: first.correctIndex, answerText: "不是正确答案",
-            explanation: first.explanation, passage: nil, question: nil,
+            explanation: first.explanation, difficulty: first.difficulty,
+            passage: nil, question: nil,
             instruction: nil, format: nil, sourceFile: nil)
         XCTAssertFalse(BankValidator.isValid(makeBank(questions)))
     }
