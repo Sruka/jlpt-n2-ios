@@ -209,9 +209,20 @@ struct QuestionCardView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("解析")
                 .font(.headline)
-            Text(question.explanation)
-                .font(.body)
-                .foregroundStyle(.secondary)
+            // 解析用可选中文本（回顾模式：只选词查 Moji，不显示高亮/划线），
+            // 解析里引用的日文词也能选中查 Moji；之前是纯 Text，选不了词。
+            MarkableTextView(
+                text: question.explanation,
+                font: UIFont.preferredFont(forTextStyle: .body),
+                marks: [],
+                textColor: .secondaryLabel,
+                allowMarking: false,
+                onMojiLookup: { word in
+                    mojiLookupWord = word
+                    isMojiCardPresented = true
+                }
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
