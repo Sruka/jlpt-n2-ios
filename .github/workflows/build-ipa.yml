@@ -27,6 +27,15 @@ jobs:
       - name: Download iOS platform
         run: xcodebuild -downloadPlatform iOS
 
+      - name: Run unit tests
+        # 单元测试（Tests/JLPTN2PracticeTests.swift）：构建前先跑，失败即停。
+        # 模拟器名若在 runner 上不存在，改成可用的 iPhone 模拟器名。
+        run: |
+          xcodebuild test -project JLPTN2Practice.xcodeproj \
+            -scheme JLPTN2Practice \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath build/DerivedData
+
       - name: Build (unsigned)
         run: |
           xcodebuild -project JLPTN2Practice.xcodeproj \
