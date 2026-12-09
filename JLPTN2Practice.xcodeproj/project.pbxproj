@@ -32,6 +32,9 @@
 		DE35646AF8A7B45791C3C47F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31622F5DB5AF44890238D799 /* Assets.xcassets */; };
 		528E404A9AAA4ACB9071A816 /* KleeOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */; };
 		2F37F8EA72C3411FB811624D /* KleeOne-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */; };
+		A2546366F9DF00165C6EE6F6 /* Models/AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A8923560F31E1E4F1D06ADC /* Models/AppRouter.swift */; };
+		786BACB0BA83F17AA9E018D5 /* Models/AIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563D5176409047CAE2BF208D /* Models/AIService.swift */; };
+		78D0620C71E20193DE0ED4BA /* Views/AskAIView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 510B8210DE4B8F83480CD10C /* Views/AskAIView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -63,6 +66,9 @@
 		BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-Regular.ttf; sourceTree = "<group>"; };
 		9A2F36AD38CB493CB4EF535C /* KleeOne-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = KleeOne-SemiBold.ttf; sourceTree = "<group>"; };
 		31622F5DB5AF44890238D799 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0A8923560F31E1E4F1D06ADC /* Models/AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
+		563D5176409047CAE2BF208D /* Models/AIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIService.swift; sourceTree = "<group>"; };
+		510B8210DE4B8F83480CD10C /* Views/AskAIView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskAIView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +101,8 @@
 				EA7E4D678175FC184B3353A9 /* Question.swift */,
 				2D1CA1BD478CFFB0C0CFAC8A /* PastPapersStore.swift */,
 				DEC40A6D612B8AB1917DECD7 /* MojiAPIService.swift */,
+				0A8923560F31E1E4F1D06ADC /* AppRouter.swift */,
+				563D5176409047CAE2BF208D /* AIService.swift */,
 		); path = Models; sourceTree = "<group>"; };
 		29AC9F3F890EAF73DB9E7C81 /* Views */ = {isa = PBXGroup; children = (
 				34C09B423145914951523764 /* ContentView.swift */,
@@ -109,6 +117,7 @@
 				CAA1E5A70B2B471F9CE1405F /* ProfileView.swift */,
 				37CC2F0C73A46B0C73B5C44D /* CalendarHistoryView.swift */,
 				982D689F2E9E135A5D1793ED /* MojiLookupCardView.swift */,
+				510B8210DE4B8F83480CD10C /* AskAIView.swift */,
 		); path = Views; sourceTree = "<group>"; };
 		98E1E156C5164FC7BD048151 /* Fonts */ = {isa = PBXGroup; children = (
 				BE2AA63841574ED5AC54BE62 /* KleeOne-Regular.ttf */,
@@ -181,6 +190,9 @@
 				90343180422A498BBEA13AE6 /* Views/ProfileView.swift in Sources */,
 				87A31F449736195D9EBC52A5 /* Views/CalendarHistoryView.swift in Sources */,
 				37A803EBC336F9CEE69D9819 /* Views/MojiLookupCardView.swift in Sources */,
+				A2546366F9DF00165C6EE6F6 /* Models/AppRouter.swift in Sources */,
+				786BACB0BA83F17AA9E018D5 /* Models/AIService.swift in Sources */,
+				78D0620C71E20193DE0ED4BA /* Views/AskAIView.swift in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4E03BBD045380CE0EFB53C88 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				E75710F0CFA45854D4D79D1F /* JLPTN2PracticeTests.swift in Sources */,
@@ -311,7 +323,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -321,7 +333,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -342,7 +354,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -352,7 +364,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -369,12 +381,12 @@
 		084DE794E39FD332B363B64B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -386,12 +398,12 @@
 		FD35F61BA723AC6A91A5FC53 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.1;
+				MARKETING_VERSION = 1.4.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
