@@ -21,6 +21,20 @@
                ReferencedContainer = "container:JLPTN2Practice.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "808540783A0C08B3B3B5AEE4"
+               BuildableName = "JLPTN2PracticeTests.xctest"
+               BlueprintName = "JLPTN2PracticeTests"
+               ReferencedContainer = "container:JLPTN2Practice.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -29,6 +43,17 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "808540783A0C08B3B3B5AEE4"
+               BuildableName = "JLPTN2PracticeTests.xctest"
+               BlueprintName = "JLPTN2PracticeTests"
+               ReferencedContainer = "container:JLPTN2Practice.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
