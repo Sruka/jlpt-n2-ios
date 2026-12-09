@@ -16,6 +16,9 @@ struct MarkableTextView: UIViewRepresentable {
     let marks: [TextMark]
     var interactive: Bool = true
     var onMarksChanged: (([TextMark]) -> Void)?
+    /// 点工具栏「Moji辞書」时回调选中的词（上层弹出查词卡片）；
+    /// 为 nil 时直接走原来的跳转逻辑（打开 Moji App/网页）。
+    var onMojiLookup: ((String) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -36,6 +39,7 @@ struct MarkableTextView: UIViewRepresentable {
 
     func updateUIView(_ uiView: MarkableTextViewInternal, context: Context) {
         uiView.onMarksChanged = onMarksChanged
+        uiView.onMojiLookup = onMojiLookup
         uiView.apply(text: text, font: font, marks: marks, interactive: interactive)
     }
 
@@ -158,6 +162,7 @@ extension TextMark {
 
 final class MarkableTextViewInternal: UITextView {
     var onMarksChanged: (([TextMark]) -> Void)?
+    var onMojiLookup: ((String) -> Void)?
     var interactive = true
     var suppressSelectionHandling = false
 
@@ -293,7 +298,7 @@ final class MarkableTextViewInternal: UITextView {
             presentToolbar(buttons: [
                 ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
                 ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
-                ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
                 ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
             ], anchor: anchor)
             return
@@ -306,7 +311,7 @@ final class MarkableTextViewInternal: UITextView {
             presentToolbar(buttons: [
                 (toggleTitle, { [weak self] in self?.toggleMarkKind(pair.original) }),
                 ("取消标记", { [weak self] in self?.removeMark(pair.original) }),
-                ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
                 ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
             ], anchor: anchor)
             return
@@ -315,7 +320,7 @@ final class MarkableTextViewInternal: UITextView {
         let targets = overlapped.map(\.original)
         presentToolbar(buttons: [
             ("取消标记", { [weak self] in self?.removeMarks(targets) }),
-            ("Moji辞書", { [weak self] in self?.openSelectedTextInMoji() }),
+            ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
             ("✕", { [weak self] in self?.dismissToolbarAndSelection() }),
         ], anchor: anchor)
     }
@@ -426,21 +431,27 @@ final class MarkableTextViewInternal: UITextView {
         dismissToolbarAndSelection()
     }
 
-    /// 在 Moji辞書中打开当前选中的文字：先尝试已安装的 Moji辞書 App，
-    /// 未安装则用 Safari 打开 Moji 网页版搜索。选中文字去首尾空白后原样传入（Moji 可查短语）。
-    private func openSelectedTextInMoji() {
+    /// 点工具栏「Moji辞書」：有上层接手时弹出 App 内查词卡片；
+    /// 没有接手时走原来的跳转逻辑（打开 Moji App/网页）。
+    /// 查词卡片失败 / 未找到时的回落也走 openSelectedTextInMoji(word:)。
+    private func requestMojiLookup() {
         let selection = selectedRange
         guard selection.length > 0 else { return }
         let word = (currentText as NSString).substring(with: selection)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !word.isEmpty else { return }
         dismissToolbarAndSelection()
-        if let appURL = AppConfig.mojiAppSearchURL(for: word),
-           UIApplication.shared.canOpenURL(appURL) {
-            UIApplication.shared.open(appURL)
-        } else if let webURL = AppConfig.mojiWebSearchURL(for: word) {
-            UIApplication.shared.open(webURL)
+        if let onMojiLookup {
+            onMojiLookup(word)
+        } else {
+            openSelectedTextInMoji(word: word)
         }
+    }
+
+    /// 在 Moji辞書中打开一个词：先尝试已安装的 Moji辞書 App，
+    /// 未安装则用 Safari 打开 Moji 网页版搜索。选中文字去首尾空白后原样传入（Moji 可查短语）。
+    private func openSelectedTextInMoji(word: String) {
+        AppConfig.openWordInMoji(word)
     }
 
     private func dismissToolbarAndSelection() {
