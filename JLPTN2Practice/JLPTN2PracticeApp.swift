@@ -1,7 +1,7 @@
 // JLPTN2PracticeApp.swift
 // JLPT N2 每日练习：每天 10 题（5+5，约 15 分钟）的常态化练习。
 // 数据全部只存本机（SwiftData）；题库在启动 / 回到前台时从远程拉取，
-// 失败时静默用缓存或内置题库兜底。
+// 失败时静默用缓存或内置题库兜底，GitHub 连不上时弹提示。
 // SwiftData 容器用 AppMigrationPlan（VersionedSchema v1）创建；
 // 创建失败时降级为内存库并弹提示，引导用户导入备份恢复，绝不直接崩溃。
 // 注意：下次改 SwiftData 模型（新增 / 删除 / 改名属性）之前，
@@ -18,6 +18,7 @@ struct JLPTN2PracticeApp: App {
 
     private let container: ModelContainer
     @State private var showContainerFallbackAlert = false
+    @State private var showGitHubUnreachableAlert = false
 
     init() {
         if let container = try? ModelContainer(
@@ -45,8 +46,13 @@ struct JLPTN2PracticeApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task {
-                            await bankStore.refreshIfStale()
-                            await papersStore.refreshIfStale()
+                            let daily = await bankStore.refreshIfStale()
+                            let papers = await papersStore.refreshIfStale()
+                            // 任一库确认 GitHub 连不上时弹一次提示；
+                            // 其它失败（校验、缩水、一般网络）保持静默。
+                            if daily == .githubUnreachable || papers == .githubUnreachable {
+                                showGitHubUnreachableAlert = true
+                            }
                         }
                     }
                 }
@@ -54,6 +60,11 @@ struct JLPTN2PracticeApp: App {
                     Button("知道了", role: .cancel) {}
                 } message: {
                     Text("已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在今日页右上角菜单里导入备份恢复。")
+                }
+                .alert("无法连接到 GitHub", isPresented: $showGitHubUnreachableAlert) {
+                    Button("知道了", role: .cancel) {}
+                } message: {
+                    Text("国内网络有时无法直接访问 GitHub，可以稍后再试或换个网络。题库仍用上次更新的版本。")
                 }
         }
         .modelContainer(container)
