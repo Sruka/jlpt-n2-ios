@@ -15,6 +15,7 @@ enum HomeRoute: Hashable {
 
 struct HomeView: View {
     @EnvironmentObject private var bankStore: BankStore
+    @EnvironmentObject private var papersStore: PastPapersStore
     @Environment(\.modelContext) private var modelContext
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
@@ -29,6 +30,10 @@ struct HomeView: View {
     @State private var showImporter = false
     @State private var backupErrorMessage: String?
     @State private var showBackupAlert = false
+
+    // 空题库状态下的就地同步
+    @State private var isSyncingBank = false
+    @State private var todaySyncMessage: String?
 
     private var bank: QuestionBank { bankStore.bank }
 
@@ -46,7 +51,10 @@ struct HomeView: View {
     }
 
     private var stats: PracticeStats {
-        PracticeStats.compute(answers: allAnswers, bank: bank)
+        // 统计含真题成绩：每日题库 + 真题合并后算。
+        PracticeStats.compute(
+            answers: allAnswers,
+            bank: QuestionBank.merged([bankStore.bank, papersStore.bank]))
     }
 
     private static let monthDayFormatter: DateFormatter = {
@@ -183,6 +191,23 @@ struct HomeView: View {
                 Text("题库暂无题目，请稍后再试。")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                Button {
+                    Task { await syncBankForToday() }
+                } label: {
+                    HStack {
+                        Text("立即同步")
+                        if isSyncingBank {
+                            ProgressView()
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isSyncingBank)
+                if let todaySyncMessage {
+                    Text(todaySyncMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(16)
@@ -268,6 +293,15 @@ struct HomeView: View {
             return Self.monthDayFormatter.string(from: date)
         }
         return setDate
+    }
+
+    /// 空题库状态下的就地同步（不用跑去「我的」页）。
+    private func syncBankForToday() async {
+        isSyncingBank = true
+        todaySyncMessage = nil
+        let result = await bankStore.refreshFromRemote()
+        isSyncingBank = false
+        todaySyncMessage = result.message
     }
 
     private var bankSourceFootnote: some View {
