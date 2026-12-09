@@ -16,6 +16,8 @@ struct MarkableTextView: UIViewRepresentable {
     let text: String
     let font: UIFont
     let marks: [TextMark]
+    /// 文本颜色（默认 label；解析区用 secondary，与原来纯 Text 的灰色一致）。
+    var textColor: UIColor = .label
     /// 是否允许高亮/划线（练习模式 true；回顾模式 false，只允许选词查 Moji）。
     /// 选词本身始终可用，不受这个开关影响。
     var allowMarking: Bool = true
@@ -44,7 +46,7 @@ struct MarkableTextView: UIViewRepresentable {
     func updateUIView(_ uiView: MarkableTextViewInternal, context: Context) {
         uiView.onMarksChanged = onMarksChanged
         uiView.onMojiLookup = onMojiLookup
-        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking)
+        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking, textColor: textColor)
     }
 
     /// 关键：UITextView（isScrollEnabled = false）默认按内容固有尺寸上报宽度，
@@ -179,10 +181,29 @@ final class MarkableTextViewInternal: UITextView {
     private(set) var currentMarks: [TextMark] = []
     private var currentText = ""
     private var currentFont: UIFont = .questionPassage
+    private var currentTextColor: UIColor = .label
     private var lastSignature = ""
 
     private var toolbarView: UIView?
     private var toolbarStack: UIStackView?
+    /// 外层 ScrollView 的 contentOffset 观察（工具栏挂到 window 上后，
+    /// 滚动时文本会移走，工具栏要跟着消失；iOS 原生选词菜单也是滚动即消失）。
+    private var scrollObservation: NSKeyValueObservation?
+
+    deinit {
+        scrollObservation?.invalidate()
+        toolbarView?.removeFromSuperview()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // 文本框离开 window（切页 / 关卡片）时，挂在 window 上的工具栏也要清掉，
+        // 否则会飘在别的页面上。
+        if window == nil {
+            hideToolbar()
+            toolbarView?.removeFromSuperview()
+        }
+    }
 
     override init(frame: CGRect, textContainer: NSTextContainer?) {
         super.init(frame: frame, textContainer: textContainer)
@@ -208,7 +229,7 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: 内容应用
 
-    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool) {
+    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool, textColor: UIColor = .label) {
         self.allowMarking = allowMarking
         // 选词始终可用（回顾模式也能选词查 Moji），只看 allowMarking 决定
         // 工具栏里有没有高亮/划线。
@@ -218,12 +239,14 @@ final class MarkableTextViewInternal: UITextView {
             marks.map { "\($0.start)-\($0.end)-\($0.kind.rawValue)" }.joined(separator: ","),
             font.fontName,
             String(format: "%.1f", font.pointSize),
+            String(textColor.hashValue),
             allowMarking ? "mark" : "lookup",
         ].joined(separator: "|")
         guard signature != lastSignature else { return }
         lastSignature = signature
         currentText = text
         currentFont = font
+        currentTextColor = textColor
         currentMarks = marks
         applyCurrentAttributes()
     }
@@ -244,7 +267,7 @@ final class MarkableTextViewInternal: UITextView {
     private func buildAttributedString() -> NSAttributedString {
         let base: [NSAttributedString.Key: Any] = [
             .font: currentFont,
-            .foregroundColor: UIColor.label,
+            .foregroundColor: currentTextColor,
         ]
         let result = NSMutableAttributedString(string: currentText, attributes: base)
         let nsLength = (currentText as NSString).length
@@ -358,6 +381,33 @@ final class MarkableTextViewInternal: UITextView {
 
     func hideToolbar() {
         toolbarView?.isHidden = true
+        stopObservingScroll()
+    }
+
+    /// 外层 ScrollView（SwiftUI ScrollView 的 UIScrollView）：工具栏挂到 window 上后，
+    /// 滚动时文本会移走，工具栏要跟着消失。从 superview 往上找第一个 UIScrollView
+    ///（UITextView 自己也是 UIScrollView，所以从 superview 开始找，跳过自己）。
+    private func enclosingScrollView() -> UIScrollView? {
+        var view: UIView? = superview
+        while let v = view {
+            if let scrollView = v as? UIScrollView {
+                return scrollView
+            }
+            view = v.superview
+        }
+        return nil
+    }
+
+    private func startObservingScroll() {
+        guard scrollObservation == nil, let scrollView = enclosingScrollView() else { return }
+        scrollObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+            self?.hideToolbar()
+        }
+    }
+
+    private func stopObservingScroll() {
+        scrollObservation?.invalidate()
+        scrollObservation = nil
     }
 
     private func presentToolbar(
@@ -383,7 +433,8 @@ final class MarkableTextViewInternal: UITextView {
             ])
             toolbarStack = stack
             toolbarView = blur
-            addSubview(blur)
+            // 不在这里 addSubview：由下面的定位代码决定挂到 window 还是文本框内，
+            // 避免先加到文本框再挪走（工具栏只在定位时才需要父视图）。
         }
         guard let toolbarView, let stack = toolbarStack else { return }
         for view in stack.arrangedSubviews { stack.removeArrangedSubview(view); view.removeFromSuperview() }
@@ -395,17 +446,49 @@ final class MarkableTextViewInternal: UITextView {
             button.setContentHuggingPriority(.required, for: .horizontal)
             stack.addArrangedSubview(button)
         }
-        // 位置：选区上方；上方空间不足时放下方；横向夹在文本框内。
+        // 位置：选区上方；上方空间不足时放下方；横向夹在窗口内。
         // 宽度按按钮数算（每个约 84pt，3 个按钮时仍是原来的 252pt），不超过文本框宽度。
+        // 工具栏挂到 window 上（而不是文本框内），保证它在所有 SwiftUI 内容之上，
+        // 不会被下面的选项按钮盖住——之前是文本框的子视图，选区在题干末行时
+        // 工具栏超出文本框下沿，超出部分会被选项盖住、点不到。
         let width: CGFloat = min(CGFloat(buttons.count) * 84, bounds.width - 8)
         let height: CGFloat = 44
-        var x = anchor.midX - width / 2
-        x = max(4, min(x, bounds.width - width - 4))
-        var y = anchor.minY - height - 8
-        if y < 4 { y = anchor.maxY + 8 }
+        guard let window = self.window else {
+            // 还没进 window（极少见）：退回加到文本框内
+            if toolbarView.superview !== self {
+                toolbarView.removeFromSuperview()
+                addSubview(toolbarView)
+            }
+            var x = anchor.midX - width / 2
+            x = max(4, min(x, bounds.width - width - 4))
+            var y = anchor.minY - height - 8
+            if y < 4 { y = anchor.maxY + 8 }
+            toolbarView.frame = CGRect(x: x, y: y, width: width, height: height)
+            toolbarView.isHidden = false
+            bringSubviewToFront(toolbarView)
+            return
+        }
+        // 选区转到 window 坐标
+        let anchorInWindow = convert(anchor, to: window)
+        let windowBounds = window.bounds
+        var x = anchorInWindow.midX - width / 2
+        x = max(8, min(x, windowBounds.width - width - 8))
+        var y = anchorInWindow.minY - height - 8
+        if y < window.safeAreaInsets.top + 4 {
+            y = anchorInWindow.maxY + 8
+        }
+        // 底部也别出屏（贴着安全区下沿）
+        if y + height > windowBounds.height - window.safeAreaInsets.bottom - 4 {
+            y = anchorInWindow.minY - height - 8
+        }
+        if toolbarView.superview !== window {
+            toolbarView.removeFromSuperview()
+            window.addSubview(toolbarView)
+        }
         toolbarView.frame = CGRect(x: x, y: y, width: width, height: height)
         toolbarView.isHidden = false
-        bringSubviewToFront(toolbarView)
+        window.bringSubviewToFront(toolbarView)
+        startObservingScroll()
     }
 
     // MARK: - 标记操作
