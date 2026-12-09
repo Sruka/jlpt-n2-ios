@@ -3,6 +3,7 @@
 // 注意：远程题库地址里的仓库名以最终创建的仓库为准，改下面这一处即可。
 
 import Foundation
+import UIKit
 
 enum AppConfig {
     /// 远程题库地址（按序尝试）。
@@ -64,6 +65,26 @@ enum AppConfig {
         let encoded = word.addingPercentEncoding(withAllowedCharacters: mojiPathAllowed) ?? ""
         return URL(string: "\(mojiWebSearchBaseURLString)/\(encoded)")
     }
+
+    /// 在 Moji辞書中打开一个词：先尝试已安装的 Moji辞書 App，
+    /// 未安装则用 Safari 打开 Moji 网页版搜索。
+    /// 查词卡片失败 / 未找到时的回落、卡片内「在 Moji 打开」都走这里。
+    static func openWordInMoji(_ word: String) {
+        if let appURL = mojiAppSearchURL(for: word),
+           UIApplication.shared.canOpenURL(appURL) {
+            UIApplication.shared.open(appURL)
+        } else if let webURL = mojiWebSearchURL(for: word) {
+            UIApplication.shared.open(webURL)
+        }
+    }
+
+    // MARK: - Moji辞書 API（弹窗卡片用）
+
+    /// Moji Parse 接口地址。
+    static let mojiAPIBaseURLString = "https://api.mojidict.com/parse/functions"
+
+    /// Moji 接口的 Application Id：Moji 自己开源插件代码里公开的值，不是用户凭证。
+    static let mojiAPIApplicationId = "E62VyFVLMiW7kvbtVq3p"
 
     /// 查询参数值用的编码集：去掉 ? & = +，避免截断参数。
     private static let mojiQueryAllowed: CharacterSet = {
