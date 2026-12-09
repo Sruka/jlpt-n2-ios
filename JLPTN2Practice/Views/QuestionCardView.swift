@@ -17,6 +17,11 @@ struct QuestionCardView: View {
 
     @Environment(\.modelContext) private var modelContext
 
+    /// 正在查词的词（点工具栏「Moji辞書」时由 MarkableTextView 回调进来），
+    /// 弹出 Moji 查词卡片；为空时不弹。
+    @State private var mojiLookupWord: String?
+    @State private var isMojiCardPresented = false
+
     private var category: CategoryInfo { question.category }
 
     var body: some View {
@@ -46,6 +51,13 @@ struct QuestionCardView: View {
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        .sheet(isPresented: $isMojiCardPresented) {
+            if let word = mojiLookupWord {
+                MojiLookupCardView(word: word)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
     }
 
     // MARK: - 标题
@@ -77,6 +89,10 @@ struct QuestionCardView: View {
                 PracticeData.saveMarks(
                     context: modelContext, questionID: question.id,
                     field: "passage", marks: marks)
+            },
+            onMojiLookup: { word in
+                mojiLookupWord = word
+                isMojiCardPresented = true
             }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,6 +113,10 @@ struct QuestionCardView: View {
                 PracticeData.saveMarks(
                     context: modelContext, questionID: question.id,
                     field: "stem", marks: marks)
+            },
+            onMojiLookup: { word in
+                mojiLookupWord = word
+                isMojiCardPresented = true
             }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
