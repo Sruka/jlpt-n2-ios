@@ -4,17 +4,23 @@
 是常态化练习，不设考试日期、不倒计时。
 
 - **今日**：今日卡片（日期、题数、类别、进度）、连续/累计天数、总正确率、
-  各类别 A–F 正确率、历史记录。
+  各类别 A–F 正确率、历史记录。错题 Tab 有错题数角标。
 - **练习**：一次一题，点选项即作答并锁定，答对/答错即时反馈，附中文解析；
-  进入时自动跳到第一道未作答的题，离开自动保存进度。
-- **结果**：百分制估分（见下）与答对 X / 10 题、正确率，全对显示「全对，漂亮。」；下方是错题回顾。
+  进入时恢复上次看到的位置（没有时跳到第一道未作答的题），离开自动保存进度。
+  顶部可打开题号跳转（九宫格，标出答对/答错/未答），也能「跳到下一道未答题」；
+  全部答完时无论在哪一题都显示「看结果」。
+- **结果**：百分制估分（见下）与答对 X / 10 题、正确率，全对显示「全对，漂亮。」；下方是错题回顾，
+  可点「重做错题」把错题当成一套新的练习重做一遍。真题的结果页标题是「真题结果」。
 - **估分**：练完显示百分制估分，参考 JLPT 的换算思路——难题分值高、易题分值低。
   每道题在题库里自带难度系数 `difficulty`（1.0–2.0，见 `scripts/assign_difficulty.py`），
   估分 = 答对题目的系数之和 / 全部题目的系数之和 × 100。仅供参考，不是 JLPT 官方分数。
-- **错题**：所有答错过的题，最新在前，点开看完整卡片。
+- **错题**：所有答错过的题（每日练习 + 真题都算），最新在前，点开看完整卡片，
+  可点「重新作答」把这道题重做一遍（答对即清掉错题）。
 - **高亮 / 划线 / 查词**：双击文章或题干选中文字，可加黄色高亮或红色划线，
-  也可以点「Moji辞書」在 Moji辞書 App 里打开选中的词（未安装时用 Safari 打开 Moji 网页版）；
-  点一下已标记的文字可以改样式或取消。标记保存在本机，各处回顾时都会显示。
+  也可以点「Moji辞書」弹出 App 内查词卡片（词义、分义项、例句；搜到多个候选时
+  可在顶部切换；查词失败时自动跳转到 Moji辞書 App/网页）；点一下已标记的文字
+  可以改样式或取消。标记保存在本机，各处回顾时都会显示。回顾时也可以选词查
+  Moji（只显示「Moji辞書」，不显示高亮/划线）。选词太长时只取第一个词查。
 - **数据只存本机**：答题记录与标记用 SwiftData 存放在设备上，不上云。
 - **备份**：今日页右上角菜单可导出 / 导入备份（JSON 文件），卸载重装、
   换手机时用导入恢复；导入只补缺失的记录，不覆盖本机已有数据。
@@ -126,10 +132,12 @@ IPA 是未签名的，需要用自己的免费 Apple ID 重签名后安装：
 - 打开 `JLPTN2Practice.xcodeproj`，选 `JLPTN2Practice` scheme，
   用真机或模拟器运行即可。
 - 零外部依赖，没有 SPM 包。
-- **改 SwiftData 模型之前**：先加 `VersionedSchema` + `SchemaMigrationPlan`
-  （目前容器创建失败会直接崩溃）；新增的可选字段可走轻量迁移。
-- 单元测试在 `Tests/JLPTN2PracticeTests.swift`，工程里还没有测试 target，
-  需在 Xcode 里新建 Unit Testing Bundle target 后再把该文件加进去。
+- **改 SwiftData 模型之前**：模型已有 `VersionedSchema`（v1）+ `SchemaMigrationPlan`
+  （见 `Models/Persistence.swift`），容器创建失败时降级为内存库并弹提示；
+  改模型时加 V2 + MigrationStage，不要直接改 V1。新增的可选字段可走轻量迁移。
+- 单元测试在 `Tests/JLPTN2PracticeTests.swift`，工程里已有 `JLPTN2PracticeTests`
+  target（Host Application：JLPTN2Practice）；构建工作流（`.github/workflows/build-ipa.yml`）
+  里构建前先跑测试。
 
 ## 题库来源
 
@@ -149,18 +157,22 @@ JLPTN2Practice/
   Models/
     Question.swift             题库数据模型、类别 A–F
     BankStore.swift            题库加载：内置 → 缓存 → 远程拉取 + 校验 + 断路器
+    PastPapersStore.swift      真题加载：内置 → 缓存 → 远程拉取 + 校验
+    MojiAPIService.swift       Moji辞書查词（搜索/详情/发音）+ 内存缓存
     Persistence.swift          SwiftData 模型（答题记录、标记）与统计、备份导出/导入
   Views/
-    ContentView.swift          TabView（今日 / 错题）
+    ContentView.swift          TabView（今日 / 错题 / 真题 / 我的）
     HomeView.swift             今日卡片、统计、日历打卡、备份菜单
-    PracticeView.swift         练习页（一次一题）
+    PracticeView.swift         练习页（一次一题、题号跳转、上次位置恢复）
     QuestionCardView.swift     题目卡片（文章、题干、选项、解析）
-    ResultsView.swift          结果页与错题回顾
+    ResultsView.swift          结果页与错题回顾、重做错题
     HistoryView.swift          历史详情（整套只读回顾）
     CalendarHistoryView.swift  日历打卡（哪天做了、哪天没做）
-    ProfileView.swift          我的页（手动同步题库、版本）
-    MistakesView.swift         错题列表与详情
-    MarkableTextView.swift     UITextView 原生选词 + 高亮/划线工具栏
+    ProfileView.swift          我的页（手动同步每日题库 + 真题、版本）
+    MistakesView.swift         错题列表与详情、重新作答
+    PastPapersView.swift       真题套卷列表、同步真题
+    MarkableTextView.swift     UITextView 原生选词 + 高亮/划线/Moji 工具栏
+    MojiLookupCardView.swift   Moji辞書弹窗卡片（候选切换、发音播放）
 Questions/
   manifest.json                题库清单（各周文件的相对路径）
   2026/11/week-2026-11-09.json  一周一个文件（周一至周日），按年/月分文件夹
