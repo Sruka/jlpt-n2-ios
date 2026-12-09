@@ -2,8 +2,10 @@
 
 用法：python3 scripts/merge_pastpapers.py
 输入：Questions/pastpapers.json（已有场次，如 2019-07）+
-      Questions/pastpapers/PP-YYYY-MM.json（各场，已完成）
+      PastPapers/PP-YYYY-MM.json（各场，已完成）
 输出：Questions/pastpapers.json（全部场次合并）
+注意：分场源文件不在 Questions/ 里（2026-12-09 移到 PastPapers/），
+以免 Xcode 把它们打进 App 包；合并脚本只读 PastPapers/，写 Questions/pastpapers.json。
 规则：explanation 为空是正常的（真题无官方解析，不编造），不按每日题库的
       BankValidator 校验；只校验 id 唯一、4 选项、answerText 一致、
       difficulty 1.0–2.0、每场题数与 meta 一致。
@@ -14,7 +16,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PP_DIR = ROOT / "Questions" / "pastpapers"
+PP_DIR = ROOT / "PastPapers"
 OUT = ROOT / "Questions" / "pastpapers.json"
 
 
