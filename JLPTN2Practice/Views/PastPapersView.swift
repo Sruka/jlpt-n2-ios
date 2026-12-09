@@ -19,6 +19,8 @@ struct PastPapersView: View {
     @Query private var allAnswers: [AnswerRecord]
 
     @State private var path = NavigationPath()
+    @State private var isSyncing = false
+    @State private var syncMessage: String?
 
     private var bank: QuestionBank { papersStore.bank }
 
@@ -55,21 +57,36 @@ struct PastPapersView: View {
                                 sessionRow(set)
                             }
                         } footer: {
-                            Text("共 \(bank.sets.count) 套 · \(bank.questions.count) 题\n答案为非官方参考答案，仅供参考；真题暂无逐题解析。")
+                            Text("共 \(bank.sets.count) 套 · \(bank.questions.count) 题\n答案为非官方参考答案，仅供参考；真题暂无逐题解析。"
+                                 + (syncMessage.map { "\n\($0)" } ?? ""))
                         }
                     }
                 }
             }
             .navigationTitle("真题")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task { await syncPapers() }
+                    } label: {
+                        if isSyncing {
+                            ProgressView()
+                        } else {
+                            Label("同步", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .disabled(isSyncing)
+                }
+            }
             .navigationDestination(for: PapersRoute.self) { route in
                 switch route {
                 case .practice(let date):
                     if let set = bank.sets.first(where: { $0.setDate == date }) {
-                        PracticeView(set: set, path: $path)
+                        PracticeView(set: set, path: $path, resultsTitle: "真题结果")
                     }
                 case .results(let date):
                     if let set = bank.sets.first(where: { $0.setDate == date }) {
-                        ResultsView(set: set, path: $path, returnLabel: "回到真题")
+                        ResultsView(set: set, path: $path, returnLabel: "回到真题", title: "真题结果")
                     }
                 }
             }
@@ -114,5 +131,14 @@ struct PastPapersView: View {
             return Self.monthFormatter.string(from: date)
         }
         return setDate
+    }
+
+    /// 手动同步真题（不受 6 小时自动刷新节流限制）。
+    private func syncPapers() async {
+        isSyncing = true
+        syncMessage = nil
+        let result = await papersStore.refreshFromRemote()
+        isSyncing = false
+        syncMessage = result.message
     }
 }
