@@ -55,14 +55,41 @@ struct MonthCalendarView: View {
         calendar.isDate(visibleMonth, equalTo: Date(), toGranularity: .month)
     }
 
+    /// 有题库的月份范围（最早一套的月份 ~ 最晚一套的月份或本月，取较晚者）：
+    /// 月份翻页不超出这个范围，翻不到没有题的月份。
+    private var availableMonthRange: (min: Date, max: Date)? {
+        let dates = sets.compactMap { AppConfig.setDateFormatter.date(from: $0.setDate) }
+        guard let first = dates.min(), let last = dates.max(),
+              let minMonth = calendar.date(
+                  from: calendar.dateComponents([.year, .month], from: first)),
+              var maxMonth = calendar.date(
+                  from: calendar.dateComponents([.year, .month], from: last))
+        else { return nil }
+        let thisMonth = calendar.date(
+            from: calendar.dateComponents([.year, .month], from: Date())) ?? Date()
+        if thisMonth > maxMonth { maxMonth = thisMonth }
+        return (minMonth, maxMonth)
+    }
+
+    private var canGoToPreviousMonth: Bool {
+        guard let range = availableMonthRange else { return true }
+        return visibleMonth > range.min
+    }
+
+    private var canGoToNextMonth: Bool {
+        guard let range = availableMonthRange else { return true }
+        return visibleMonth < range.max
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            // 月份切换
+            // 月份切换（不超出有题库的月份范围）
             HStack {
                 Button { shiftMonth(by: -1) } label: {
                     Image(systemName: "chevron.left")
                         .foregroundStyle(.secondary)
                 }
+                .disabled(!canGoToPreviousMonth)
                 Spacer()
                 Text(Self.monthFormatter.string(from: visibleMonth))
                     .font(.headline)
@@ -71,6 +98,7 @@ struct MonthCalendarView: View {
                     Image(systemName: "chevron.right")
                         .foregroundStyle(.secondary)
                 }
+                .disabled(!canGoToNextMonth)
             }
             if !isCurrentMonth {
                 Button("回到本月") {
@@ -101,12 +129,14 @@ struct MonthCalendarView: View {
                     }
                 }
             }
-            // 图例
+            // 图例：灰色 = 当天没有题（休息日 / 题库还没出到那天 / 未来）。
             HStack(spacing: 16) {
                 legendDot(.green)
                 Text("做完了")
                 legendDot(.orange)
                 Text("做了一部分")
+                legendDot(Color(.systemGray5))
+                Text("没有题")
                 Spacer()
                 Text("点某天看那天的题目")
             }
@@ -167,8 +197,10 @@ struct MonthCalendarView: View {
     }
 
     private func shiftMonth(by value: Int) {
-        if let next = calendar.date(byAdding: .month, value: value, to: visibleMonth) {
-            visibleMonth = next
+        guard let next = calendar.date(byAdding: .month, value: value, to: visibleMonth) else { return }
+        if let range = availableMonthRange {
+            guard next >= range.min, next <= range.max else { return }
         }
+        visibleMonth = next
     }
 }
