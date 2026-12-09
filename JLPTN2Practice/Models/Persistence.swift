@@ -8,6 +8,21 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// SwiftData 模型版本（v1）：AnswerRecord + MarkRecord。
+/// 以后改模型（增删改属性）时加 V2 + MigrationStage，不要直接改这里；
+/// 容器创建失败时 App 降级为内存库并弹提示（见 JLPTN2PracticeApp）。
+enum AppSchemaV1: VersionedSchema {
+    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [AnswerRecord.self, MarkRecord.self]
+    }
+}
+
+enum AppMigrationPlan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [AppSchemaV1.self] }
+    static var stages: [MigrationStage] { [] }
+}
+
 @Model
 final class AnswerRecord {
     @Attribute(.unique) var questionID: String
@@ -161,6 +176,12 @@ struct PracticeStats {
     }
 
     static func compute(answers: [AnswerRecord], bank: QuestionBank) -> PracticeStats {
+        compute(answers: answers, questionByID: bank.questionByID)
+    }
+
+    /// 按 id 查题的版本：调用方可以先把每日题库 + 真题合并成一个
+    /// questionByID 再算，错题页、统计、错题角标都走这里。
+    static func compute(answers: [AnswerRecord], questionByID: [String: Question]) -> PracticeStats {
         let calendar = Calendar.current
         let dayStrings = Set(answers.map {
             AppConfig.setDateFormatter.string(from: calendar.startOfDay(for: $0.answeredDate))
@@ -177,7 +198,7 @@ struct PracticeStats {
             cursor = prev
         }
 
-        let byID = bank.questionByID
+        let byID = questionByID
         var perCategory: [String: CategoryStat] = [:]
         for answer in answers {
             guard let question = byID[answer.questionID] else { continue }
@@ -195,6 +216,19 @@ struct PracticeStats {
             streakDays: streak,
             perCategory: perCategory)
     }
+
+    /// 答错的题目（按传入顺序返回，调用方先按 answeredDate 排好序）：
+    /// 每日题库 + 真题都算，题库里找不到的跳过。
+    /// 错题页和错题 Tab 角标共用这里。
+    static func wrongAnswers(
+        answers: [AnswerRecord], questionByID: [String: Question]
+    ) -> [(question: Question, answer: AnswerRecord)] {
+        answers.compactMap { answer in
+            guard !answer.isCorrect,
+                  let question = questionByID[answer.questionID] else { return nil }
+            return (question, answer)
+        }
+    }
 }
 
 // MARK: - 备份导出 / 导入（JSON 文件，手动备份用）
@@ -202,7 +236,7 @@ struct PracticeStats {
 // 所以提供手动导出 / 导入。导入时只补缺失的记录，绝不覆盖本机已有数据。
 
 struct BackupFile: Codable {
-    var schemaVersion = 1
+    var schemaVersion = 2
     var exportedAt = Date()
     var answers: [Answer]
     var marks: [Mark]
@@ -212,6 +246,9 @@ struct BackupFile: Codable {
     }
     struct Mark: Codable {
         var questionID: String; var field: String; var start: Int; var end: Int; var kind: String
+        /// 标记时选中的原文片段（v2 新增）：导入后用于题文改动时的重新定位。
+        /// 旧版备份（v1）没有这个字段，解码时为 nil，不影响导入。
+        var selectedText: String?
     }
 }
 
@@ -249,13 +286,16 @@ enum BackupIO {
                     field: $0.field,
                     start: $0.start,
                     end: $0.end,
-                    kind: $0.kind)
+                    kind: $0.kind,
+                    selectedText: $0.selectedText)
             })
     }
 
     /// 合并导入的备份，只补缺失的记录，不覆盖本机已有数据：
-    /// 答案按 questionID，已存在则保留；标记按 (questionID, field) 为单位，
-    /// 本机该字段已有任何标记时整组跳过。保存失败会抛出，由调用方弹提示。
+    /// 答案按 questionID，已存在则保留；标记按单条合并——
+    /// 只有与本机完全相同的标记（同一题、同一字段、同一范围、同一
+    /// 种类）才跳过，其余都补进来（以前是本机该字段已有任何标记时
+    /// 整组跳过，粒度太粗）。保存失败会抛出，由调用方弹提示。
     static func merge(_ file: BackupFile, into context: ModelContext) throws {
         var seenAnswerIDs = Set(
             (try context.fetch(FetchDescriptor<AnswerRecord>())).map(\.questionID))
@@ -269,18 +309,17 @@ enum BackupIO {
                 setDate: answer.setDate))
         }
 
-        let existingMarkFields = Set(
+        var seenMarks = Set(
             (try context.fetch(FetchDescriptor<MarkRecord>()))
-                .map { "\($0.questionID)|\($0.field)" })
-        let marksByField = Dictionary(grouping: file.marks) { "\($0.questionID)|\($0.field)" }
-        for (key, group) in marksByField {
-            guard !existingMarkFields.contains(key) else { continue }
-            for mark in group {
-                guard TextMark.Kind(rawValue: mark.kind) != nil else { continue }
-                context.insert(MarkRecord(
-                    questionID: mark.questionID, field: mark.field,
-                    start: mark.start, end: mark.end, kind: mark.kind))
-            }
+                .map { "\($0.questionID)|\($0.field)|\($0.start)|\($0.end)|\($0.kind)" })
+        for mark in file.marks {
+            guard TextMark.Kind(rawValue: mark.kind) != nil else { continue }
+            let key = "\(mark.questionID)|\(mark.field)|\(mark.start)|\(mark.end)|\(mark.kind)"
+            guard seenMarks.insert(key).inserted else { continue }
+            context.insert(MarkRecord(
+                questionID: mark.questionID, field: mark.field,
+                start: mark.start, end: mark.end, kind: mark.kind,
+                selectedText: mark.selectedText))
         }
         try context.save()
     }
