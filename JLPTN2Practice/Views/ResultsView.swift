@@ -1,6 +1,8 @@
 // ResultsView.swift
 // 结果页：答对 X / 10 题与正确率；全对显示「全对，漂亮。」；
-// 下方是错题回顾（错题的完整卡片，只读，不可再答）。
+// 下方是错题回顾（错题的完整卡片，只读，不可再答），可点「重做错题」
+// 把错题当成一套新的练习重做一遍。
+// 标题按场景显示：每日练习是“练习结果”，真题是“真题结果”。
 
 import SwiftUI
 import SwiftData
@@ -10,9 +12,13 @@ struct ResultsView: View {
     @Binding var path: NavigationPath
     /// 返回按钮文案：每日练习默认“回到今日页”；真题页传入“回到真题”。
     var returnLabel: String = "回到今日页"
+    /// 结果页标题：每日练习默认“练习结果”，真题页传入“真题结果”。
+    var title: String = "练习结果"
 
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
+
+    @State private var showRedo = false
 
     private var answersByID: [String: AnswerRecord] {
         Dictionary(allAnswers.map { ($0.questionID, $0) },
@@ -50,8 +56,14 @@ struct ResultsView: View {
             }
             .padding()
         }
-        .navigationTitle("练习结果")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showRedo) {
+            // 重做错题：把本套的错题拼成一套新的练习，重做时答对即清掉错题。
+            PracticeView(
+                set: DailySet(setDate: set.setDate, questions: wrongQuestions),
+                path: $path, resultsTitle: title)
+        }
     }
 
     private var scoreBlock: some View {
@@ -82,9 +94,14 @@ struct ResultsView: View {
 
     private var mistakesBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("错题回顾 (\(wrongQuestions.count))")
-                .font(.title3)
-                .bold()
+            HStack {
+                Text("错题回顾 (\(wrongQuestions.count))")
+                    .font(.title3)
+                    .bold()
+                Spacer()
+                Button("重做错题") { showRedo = true }
+                    .buttonStyle(.bordered)
+            }
             ForEach(Array(wrongQuestions.enumerated()), id: \.element.id) { offset, question in
                 QuestionCardView(
                     question: question,
