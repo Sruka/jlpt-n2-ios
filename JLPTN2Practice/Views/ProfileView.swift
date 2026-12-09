@@ -1,12 +1,13 @@
 // ProfileView.swift
 // 我的页：账号登入后期再做，目前先放版本信息与手动同步题库。
-// 手动同步：立即从 GitHub 拉取最新题库（不受 6 小时自动刷新节流限制），
-// 并显示本次同步的结果。
+// 手动同步：一次点按同时同步每日题库和真题（不受 6 小时自动刷新节流限制），
+// 并分别显示本次同步的结果。
 
 import SwiftUI
 
 struct ProfileView: View {
     @EnvironmentObject private var bankStore: BankStore
+    @EnvironmentObject private var papersStore: PastPapersStore
     @State private var isSyncing = false
     @State private var syncMessage: String?
 
@@ -30,9 +31,15 @@ struct ProfileView: View {
                 }
                 Section("题库同步") {
                     HStack {
-                        Text("当前题库")
+                        Text("每日题库")
                         Spacer()
                         Text("共 \(bankStore.bank.sets.count) 套 · \(bankStore.bank.questions.count) 题")
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("真题")
+                        Spacer()
+                        Text("共 \(papersStore.bank.sets.count) 套 · \(papersStore.bank.questions.count) 题")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
@@ -81,15 +88,10 @@ struct ProfileView: View {
     private func syncNow() async {
         isSyncing = true
         syncMessage = nil
-        let result = await bankStore.refreshFromRemote()
+        async let daily = bankStore.refreshFromRemote()
+        async let papers = papersStore.refreshFromRemote()
+        let (dailyResult, papersResult) = await (daily, papers)
         isSyncing = false
-        switch result {
-        case .updated(let sets, let questions):
-            syncMessage = "已更新到 \(sets) 套 · \(questions) 题。"
-        case .unchanged:
-            syncMessage = "已是最新，无需更新。"
-        case .failed:
-            syncMessage = "同步失败，请检查网络后重试。"
-        }
+        syncMessage = "每日题库：\(dailyResult.message)\n真题：\(papersResult.message)"
     }
 }
