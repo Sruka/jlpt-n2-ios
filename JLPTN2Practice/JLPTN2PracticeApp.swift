@@ -16,6 +16,7 @@ struct JLPTN2PracticeApp: App {
     @StateObject private var papersStore = PastPapersStore()
     @StateObject private var router = AppRouter()
     @StateObject private var aiSettings = AISettings()
+    @StateObject private var archive = MistakeArchive()
     @Environment(\.scenePhase) private var scenePhase
 
     private let container: ModelContainer
@@ -47,6 +48,7 @@ struct JLPTN2PracticeApp: App {
                 .environmentObject(papersStore)
                 .environmentObject(router)
                 .environmentObject(aiSettings)
+                .environmentObject(archive)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task {
