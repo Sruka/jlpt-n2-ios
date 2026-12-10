@@ -11,10 +11,13 @@ struct ResultsView: View {
     let set: DailySet
     @Binding var path: NavigationPath
     /// 返回按钮文案：每日练习默认“回到今日页”；真题页传入“回到真题”。
+    /// 传的是中文原文，显示时再按当前语言翻译（两者都是字典 key）。
     var returnLabel: String = "回到今日页"
     /// 结果页标题：每日练习默认“练习结果”，真题页传入“真题结果”。
+    /// 同上，显示时翻译。
     var title: String = "练习结果"
 
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
 
@@ -48,7 +51,7 @@ struct ResultsView: View {
         ScrollView {
             VStack(spacing: 20) {
                 scoreBlock
-                Button(returnLabel) { path = NavigationPath() }
+                Button(languageStore.t(returnLabel)) { path = NavigationPath() }
                     .buttonStyle(.borderedProminent)
                 if !wrongQuestions.isEmpty {
                     mistakesBlock
@@ -56,7 +59,7 @@ struct ResultsView: View {
             }
             .padding()
         }
-        .navigationTitle(title)
+        .navigationTitle(languageStore.t(title))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showRedo) {
             // 重做错题：把本套的错题拼成一套新的练习，重做时答对即清掉错题。
@@ -68,20 +71,20 @@ struct ResultsView: View {
 
     private var scoreBlock: some View {
         VStack(spacing: 8) {
-            Text("估分 \(estimatedScore)")
+            Text(languageStore.tf("results.score", estimatedScore))
                 .font(.largeTitle)
                 .bold()
                 .monospacedDigit()
-            Text("答对 \(correctCount) / \(set.questions.count) 题 · 正确率 \(Int(Double(correctCount) / Double(max(set.questions.count, 1)) * 100))%")
+            Text(languageStore.tf("results.correctCount", correctCount, set.questions.count, Int(Double(correctCount) / Double(max(set.questions.count, 1)) * 100)))
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-            Text("按 JLPT 换算思路估算：难题分值高、易题分值低，\n仅供参考，不是官方分数。")
+            Text(languageStore.t("按 JLPT 换算思路估算：难题分值高、易题分值低，\n仅供参考，不是官方分数。"))
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
             if correctCount == set.questions.count && !set.questions.isEmpty {
-                Text("全对，漂亮。")
+                Text(languageStore.t("全对，漂亮。"))
                     .font(.headline)
                     .foregroundStyle(.green)
             }
@@ -95,11 +98,11 @@ struct ResultsView: View {
     private var mistakesBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("错题回顾 (\(wrongQuestions.count))")
+                Text(languageStore.tf("results.reviewTitle", wrongQuestions.count))
                     .font(.title3)
                     .bold()
                 Spacer()
-                Button("重做错题") { showRedo = true }
+                Button(languageStore.t("重做错题")) { showRedo = true }
                     .buttonStyle(.bordered)
             }
             ForEach(Array(wrongQuestions.enumerated()), id: \.element.id) { offset, question in
