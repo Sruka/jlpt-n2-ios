@@ -11,6 +11,7 @@ struct ArchivedMistakesView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var archive: MistakeArchive
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query(sort: \AnswerRecord.answeredDate, order: .reverse) private var allAnswers: [AnswerRecord]
 
     /// 每日题库 + 真题合并后的题库（id 不冲突，共用一个 questionByID）。
@@ -39,9 +40,9 @@ struct ArchivedMistakesView: View {
         Group {
             if archivedQuestions.isEmpty {
                 ContentUnavailableView(
-                    "暂无以往错题",
+                    languageStore.t("暂无以往错题"),
                     systemImage: "archivebox",
-                    description: Text("在错题详情里点「移出错题」，那道题会移到这里来。"))
+                    description: Text(languageStore.t("在错题详情里点「移出错题」，那道题会移到这里来。")))
             } else {
                 List(archivedQuestions, id: \.question.id) { item in
                     NavigationLink {
@@ -52,7 +53,7 @@ struct ArchivedMistakesView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("\(item.question.group) \(item.question.category.chineseName)")
+                                Text("\(item.question.group) \(languageStore.categoryName(for: item.question.group))")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
@@ -69,13 +70,10 @@ struct ArchivedMistakesView: View {
                 }
             }
         }
-        .navigationTitle("以往错题")
+        .navigationTitle(languageStore.t("以往错题"))
     }
 
     private func answeredDateText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日"
-        return formatter.string(from: date)
+        languageStore.monthDayString(from: date)
     }
 }
