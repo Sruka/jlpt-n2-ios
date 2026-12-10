@@ -12,6 +12,7 @@ struct ProfileView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var aiSettings: AISettings
+    @EnvironmentObject private var archive: MistakeArchive
     @State private var isSyncing = false
     @State private var syncMessage: String?
 
@@ -31,6 +32,18 @@ struct ProfileView: View {
                         Text("即将上线")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                    }
+                }
+                Section("错题") {
+                    NavigationLink {
+                        ArchivedMistakesView()
+                    } label: {
+                        HStack {
+                            Label("以往错题", systemImage: "archivebox")
+                            Spacer()
+                            Text("\(archive.archivedIDs.count) 道")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 Section("AI解析") {
