@@ -16,9 +16,9 @@ enum BankSource: Equatable {
 
     var label: String {
         switch self {
-        case .bundled: return "内置题库"
-        case .cached: return "远程题库（上次更新）"
-        case .remote: return "远程题库（已更新）"
+        case .bundled: return LanguageStore.localized("source.bundled")
+        case .cached: return LanguageStore.localized("source.cached")
+        case .remote: return LanguageStore.localized("source.remote")
         }
     }
 }
@@ -115,20 +115,21 @@ final class BankStore: ObservableObject {
         case shrunk                               // 远程题库套数比当前少（疑似误推送）
 
         /// 给用户看的同步结果文案（失败原因照实写，不甩锅给网络）。
+        /// 按当前语言翻译（静态方法，按 UserDefaults 里的语言查字典）。
         var message: String {
             switch self {
             case .updated(let sets, let questions):
-                return "已更新到 \(sets) 套 · \(questions) 题。"
+                return LanguageStore.localizedFormat("sync.updated", sets, questions)
             case .unchanged:
-                return "已是最新，无需更新。"
+                return LanguageStore.localized("sync.unchanged")
             case .networkFailed:
-                return "同步失败：网络不通或服务器无响应，请检查网络后重试。"
+                return LanguageStore.localized("sync.networkFailed")
             case .githubUnreachable:
-                return "同步失败：无法连接到 GitHub，请检查网络。国内网络有时无法直接访问 GitHub，可以稍后再试或换个网络。"
+                return LanguageStore.localized("sync.githubUnreachable")
             case .invalidBank(let reason):
-                return "同步失败：题库校验没通过（\(reason)），已保留旧题库。"
+                return LanguageStore.localizedFormat("sync.invalidBank", reason)
             case .shrunk:
-                return "同步失败：远程题库套数比当前少（可能误推送），已保留旧题库。"
+                return LanguageStore.localized("sync.shrunk")
             }
         }
     }
