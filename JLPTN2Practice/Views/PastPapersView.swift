@@ -16,6 +16,7 @@ enum PapersRoute: Hashable {
 
 struct PastPapersView: View {
     @EnvironmentObject private var papersStore: PastPapersStore
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
 
     @State private var path = NavigationPath()
@@ -34,21 +35,14 @@ struct PastPapersView: View {
                    uniquingKeysWith: { first, _ in first })
     }
 
-    private static let monthFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy年M月"
-        return f
-    }()
-
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if sessions.isEmpty {
                     ContentUnavailableView {
-                        Label("还没有真题", systemImage: "doc.text")
+                        Label(languageStore.t("还没有真题"), systemImage: "doc.text")
                     } description: {
-                        Text("真题正在导入，稍后再来看看。")
+                        Text(languageStore.t("真题正在导入，稍后再来看看。"))
                     }
                 } else {
                     List {
@@ -57,13 +51,13 @@ struct PastPapersView: View {
                                 sessionRow(set)
                             }
                         } footer: {
-                            Text("共 \(bank.sets.count) 套 · \(bank.questions.count) 题\n答案为非官方参考答案，仅供参考；真题暂无逐题解析。"
+                            Text(languageStore.tf("papers.footer", bank.sets.count, bank.questions.count)
                                  + (syncMessage.map { "\n\($0)" } ?? ""))
                         }
                     }
                 }
             }
-            .navigationTitle("真题")
+            .navigationTitle(languageStore.t("真题"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -72,7 +66,7 @@ struct PastPapersView: View {
                         if isSyncing {
                             ProgressView()
                         } else {
-                            Label("同步", systemImage: "arrow.triangle.2.circlepath")
+                            Label(languageStore.t("同步"), systemImage: "arrow.triangle.2.circlepath")
                         }
                     }
                     .disabled(isSyncing)
@@ -108,7 +102,7 @@ struct PastPapersView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(sessionTitle(for: set.setDate))
                         .font(.headline)
-                    Text("\(total) 题 · \(done ? "已完成" : answered == 0 ? "未开始" : "已答 \(answered) / \(total) 题")")
+                    Text(sessionSubtitle(answered: answered, total: total, done: done))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -125,10 +119,18 @@ struct PastPapersView: View {
         .buttonStyle(.plain)
     }
 
+    /// 套卷副标题："X 题 · 已完成 / 未开始 / 已答 Y / X 题"。
+    private func sessionSubtitle(answered: Int, total: Int, done: Bool) -> String {
+        let count = languageStore.tf("papers.totalQuestions", total)
+        if done { return "\(count) · \(languageStore.t("已完成"))" }
+        if answered == 0 { return "\(count) · \(languageStore.t("未开始"))" }
+        return "\(count) · \(languageStore.tf("answered.count", answered, total))"
+    }
+
     /// 场次名：考试年月，如“2024年12月”。
     private func sessionTitle(for setDate: String) -> String {
         if let date = AppConfig.setDateFormatter.date(from: setDate) {
-            return Self.monthFormatter.string(from: date)
+            return languageStore.yearMonthString(from: date)
         }
         return setDate
     }
