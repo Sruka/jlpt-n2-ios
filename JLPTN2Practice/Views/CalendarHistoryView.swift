@@ -11,6 +11,8 @@ struct MonthCalendarView: View {
     let answersByID: [String: AnswerRecord]
     let onSelect: (String) -> Void
 
+    @EnvironmentObject private var languageStore: LanguageStore
+
     @State private var visibleMonth: Date = Calendar.current.date(
         from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
 
@@ -20,13 +22,6 @@ struct MonthCalendarView: View {
         Dictionary(sets.map { ($0.setDate, $0) },
                    uniquingKeysWith: { first, _ in first })
     }
-
-    private static let monthFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy年M月"
-        return f
-    }()
 
     /// 当月的日历格子：nil 为空白格（补齐到整周）。
     private var monthDays: [Date?] {
@@ -91,7 +86,7 @@ struct MonthCalendarView: View {
                 }
                 .disabled(!canGoToPreviousMonth)
                 Spacer()
-                Text(Self.monthFormatter.string(from: visibleMonth))
+                Text(languageStore.yearMonthString(from: visibleMonth))
                     .font(.headline)
                 Spacer()
                 Button { shiftMonth(by: 1) } label: {
@@ -101,7 +96,7 @@ struct MonthCalendarView: View {
                 .disabled(!canGoToNextMonth)
             }
             if !isCurrentMonth {
-                Button("回到本月") {
+                Button(languageStore.t("回到本月")) {
                     visibleMonth = calendar.date(
                         from: calendar.dateComponents([.year, .month], from: Date())) ?? Date()
                 }
@@ -132,13 +127,13 @@ struct MonthCalendarView: View {
             // 图例：灰色 = 当天没有题（休息日 / 题库还没出到那天 / 未来）。
             HStack(spacing: 16) {
                 legendDot(.green)
-                Text("做完了")
+                Text(languageStore.t("做完了"))
                 legendDot(.orange)
-                Text("做了一部分")
+                Text(languageStore.t("做了一部分"))
                 legendDot(Color(.systemGray5))
-                Text("没有题")
+                Text(languageStore.t("没有题"))
                 Spacer()
-                Text("点某天看那天的题目")
+                Text(languageStore.t("点某天看那天的题目"))
             }
             .font(.caption)
             .foregroundStyle(.secondary)
