@@ -13,6 +13,7 @@ struct ProfileView: View {
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var aiSettings: AISettings
     @EnvironmentObject private var archive: MistakeArchive
+    @EnvironmentObject private var languageStore: LanguageStore
     @State private var isSyncing = false
     @State private var syncMessage: String?
 
@@ -25,36 +26,36 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("账号") {
+                Section(languageStore.t("账号")) {
                     HStack {
-                        Label("登录账号", systemImage: "person.crop.circle")
+                        Label(languageStore.t("登录账号"), systemImage: "person.crop.circle")
                         Spacer()
-                        Text("即将上线")
+                        Text(languageStore.t("即将上线"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
-                Section("错题") {
+                Section(languageStore.t("错题")) {
                     NavigationLink {
                         ArchivedMistakesView()
                     } label: {
                         HStack {
-                            Label("以往错题", systemImage: "archivebox")
+                            Label(languageStore.t("以往错题"), systemImage: "archivebox")
                             Spacer()
-                            Text("\(archive.archivedIDs.count) 道")
+                            Text(languageStore.tf("archived.count", archive.archivedIDs.count))
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
-                Section("AI解析") {
+                Section(languageStore.t("AI解析")) {
                     HStack {
-                        Text("状态")
+                        Text(languageStore.t("状态"))
                         Spacer()
-                        Text(aiSettings.isConfigured ? "已配置" : "未配置")
+                        Text(aiSettings.isConfigured ? languageStore.t("已配置") : languageStore.t("未配置"))
                             .foregroundStyle(aiSettings.isConfigured ? .green : .secondary)
                     }
                     HStack {
-                        Text("API")
+                        Text(languageStore.t("API"))
                         TextField("https://api.openai.com/v1", text: $aiSettings.baseURL)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
@@ -62,38 +63,45 @@ struct ProfileView: View {
                             .keyboardType(.URL)
                     }
                     HStack {
-                        Text("模型")
+                        Text(languageStore.t("模型"))
                         TextField("gpt-4o-mini", text: $aiSettings.model)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                     }
                     HStack {
-                        Text("密钥")
+                        Text(languageStore.t("密钥"))
                         SecureField("API Key", text: $aiSettings.apiKey)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                     }
-                    Text("API 须为 OpenAI 兼容格式（/chat/completions）。密钥只存在本机钥匙串，不会上传到题库或任何服务器。配好后，在题目里选中日文点工具栏「问AI」即可提问。")
+                    Text(languageStore.t("API 须为 OpenAI 兼容格式（/chat/completions）。密钥只存在本机钥匙串，不会上传到题库或任何服务器。配好后，在题目里选中日文点工具栏「问AI」即可提问。"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Section("题库同步") {
+                Section(languageStore.t("语言")) {
+                    Picker(languageStore.t("语言"), selection: $languageStore.selected) {
+                        ForEach(AppLanguage.allCases, id: \.self) { lang in
+                            Text(lang.nativeName).tag(lang)
+                        }
+                    }
+                }
+                Section(languageStore.t("题库同步")) {
                     HStack {
-                        Text("每日题库")
+                        Text(languageStore.t("每日题库"))
                         Spacer()
-                        Text("共 \(bankStore.bank.sets.count) 套 · \(bankStore.bank.questions.count) 题")
+                        Text(languageStore.tf("bank.counts", bankStore.bank.sets.count, bankStore.bank.questions.count))
                             .foregroundStyle(.secondary)
                     }
                     HStack {
-                        Text("真题")
+                        Text(languageStore.t("真题"))
                         Spacer()
-                        Text("共 \(papersStore.bank.sets.count) 套 · \(papersStore.bank.questions.count) 题")
+                        Text(languageStore.tf("bank.counts", papersStore.bank.sets.count, papersStore.bank.questions.count))
                             .foregroundStyle(.secondary)
                     }
                     HStack {
-                        Text("来源")
+                        Text(languageStore.t("来源"))
                         Spacer()
                         Text(bankStore.source.label)
                             .foregroundStyle(.secondary)
@@ -102,7 +110,7 @@ struct ProfileView: View {
                         Task { await syncNow() }
                     } label: {
                         HStack {
-                            Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                            Label(languageStore.t("立即同步"), systemImage: "arrow.triangle.2.circlepath")
                             Spacer()
                             if isSyncing {
                                 ProgressView()
@@ -116,22 +124,22 @@ struct ProfileView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Section("关于") {
+                Section(languageStore.t("关于")) {
                     HStack {
-                        Text("版本")
+                        Text(languageStore.t("版本"))
                         Spacer()
                         Text(appVersion)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
-                        Text("题库")
+                        Text(languageStore.t("题库"))
                         Spacer()
-                        Text("GitHub 远程同步")
+                        Text(languageStore.t("GitHub 远程同步"))
                             .foregroundStyle(.secondary)
                     }
                 }
             }
-            .navigationTitle("我的")
+            .navigationTitle(languageStore.t("我的"))
         }
     }
 
@@ -142,6 +150,6 @@ struct ProfileView: View {
         async let papers = papersStore.refreshFromRemote()
         let (dailyResult, papersResult) = await (daily, papers)
         isSyncing = false
-        syncMessage = "每日题库：\(dailyResult.message)\n真题：\(papersResult.message)"
+        syncMessage = languageStore.tf("profile.syncResult", dailyResult.message, papersResult.message)
     }
 }
