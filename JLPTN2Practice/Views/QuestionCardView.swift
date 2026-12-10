@@ -17,6 +17,7 @@ struct QuestionCardView: View {
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var languageStore: LanguageStore
 
     /// 正在查词的词（点工具栏「Moji辞書」时由 MarkableTextView 回调进来），
     /// 弹出 Moji 查词卡片；为空时不弹。
@@ -82,9 +83,9 @@ struct QuestionCardView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("第 \(index) 题")
+            Text(languageStore.tf("question.number", index))
                 .font(.headline)
-            Text("\(category.chineseName)（\(category.japaneseName)）")
+            Text("\(languageStore.categoryName(for: category.letter))（\(category.japaneseName)）")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -206,7 +207,7 @@ struct QuestionCardView: View {
         }
         .buttonStyle(.plain)
         .disabled(isAnswered || !interactive)
-        .accessibilityLabel("选项 \(index + 1)：\(text)")
+        .accessibilityLabel(languageStore.tf("question.optionAccessibility", index + 1, text))
     }
 
     private func numberBackground(isAnswered: Bool, isCorrectOption: Bool, isSelected: Bool) -> Color {
@@ -223,17 +224,18 @@ struct QuestionCardView: View {
     // MARK: - 反馈与解析
 
     private func feedback(answer: AnswerRecord) -> some View {
-        Text(answer.isCorrect
-             ? "○ 答对了"
-             : "× 答错了，正确答案是第 \(question.correctIndex + 1) 项")
-        .font(.headline)
-        .foregroundStyle(answer.isCorrect ? .green : .red)
-        .accessibilityLabel(answer.isCorrect ? "答对了" : "答错了，正确答案是第 \(question.correctIndex + 1) 项")
+        let text = answer.isCorrect
+            ? languageStore.t("○ 答对了")
+            : languageStore.tf("question.wrongFeedback", question.correctIndex + 1)
+        return Text(text)
+            .font(.headline)
+            .foregroundStyle(answer.isCorrect ? .green : .red)
+            .accessibilityLabel(text)
     }
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("解析")
+            Text(languageStore.t("解析"))
                 .font(.headline)
             // 解析用可选中文本（回顾模式：只选词查 Moji，不显示高亮/划线），
             // 解析里引用的日文词也能选中查 Moji、问AI；之前是纯 Text，选不了词。
