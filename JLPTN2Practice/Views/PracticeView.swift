@@ -11,9 +11,11 @@ struct PracticeView: View {
     let set: DailySet
     @Binding var path: NavigationPath
     /// 结果页标题：每日练习默认“练习结果”，真题页传入“真题结果”。
+    /// 传的是中文原文，到 ResultsView 显示时再按当前语言翻译（两者都是字典 key）。
     var resultsTitle: String = "练习结果"
 
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
 
@@ -96,7 +98,7 @@ struct PracticeView: View {
     private var setTitle: String {
         let date = AppConfig.setDateFormatter.date(from: set.setDate)
         if let date {
-            return AppConfig.displayDateFormatter.string(from: date)
+            return languageStore.displayDateString(from: date)
         }
         return set.setDate
     }
@@ -106,7 +108,7 @@ struct PracticeView: View {
     private var progressHeader: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("已答 \(answeredCount) / \(set.questions.count) 题")
+                Text(languageStore.tf("answered.count", answeredCount, set.questions.count))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -120,7 +122,7 @@ struct PracticeView: View {
                     Image(systemName: "square.grid.3x3")
                         .font(.subheadline)
                 }
-                .accessibilityLabel("题号跳转")
+                .accessibilityLabel(languageStore.t("题号跳转"))
             }
             ProgressView(value: Double(answeredCount), total: Double(max(set.questions.count, 1)))
         }
@@ -141,7 +143,7 @@ struct PracticeView: View {
                             showQuestionGrid = false
                         }
                     } label: {
-                        Label("跳到下一道未答题", systemImage: "arrow.right.circle")
+                        Label(languageStore.t("跳到下一道未答题"), systemImage: "arrow.right.circle")
                     }
                     .buttonStyle(.bordered)
                 }
@@ -169,27 +171,27 @@ struct PracticeView: View {
                                 )
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("第 \(offset + 1) 题，\(status.label)")
+                        .accessibilityLabel(languageStore.tf("question.numberAccessibility", offset + 1, languageStore.t(status.label)))
                     }
                 }
                 HStack(spacing: 16) {
                     legendDot(.green)
-                    Text("答对")
+                    Text(languageStore.t("答对"))
                     legendDot(.red)
-                    Text("答错")
+                    Text(languageStore.t("答错"))
                     legendDot(Color(.systemGray5))
-                    Text("未答")
+                    Text(languageStore.t("未答"))
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 Spacer()
             }
             .padding()
-            .navigationTitle("题号跳转")
+            .navigationTitle(languageStore.t("题号跳转"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { showQuestionGrid = false }
+                    Button(languageStore.t("关闭")) { showQuestionGrid = false }
                 }
             }
         }
@@ -240,7 +242,7 @@ struct PracticeView: View {
             Button {
                 if currentIndex > 0 { currentIndex -= 1 }
             } label: {
-                Label("上一题", systemImage: "chevron.left")
+                Label(languageStore.t("上一题"), systemImage: "chevron.left")
             }
             .disabled(currentIndex == 0)
 
@@ -248,12 +250,12 @@ struct PracticeView: View {
 
             // 全部答完时，无论在哪一题都显示「看结果」。
             if allAnswered {
-                Button("看结果") { showResults = true }
+                Button(languageStore.t("看结果")) { showResults = true }
                     .buttonStyle(.borderedProminent)
             }
             if currentIndex == set.questions.count - 1 {
                 if !allAnswered {
-                    Button("看结果") { showResults = true }
+                    Button(languageStore.t("看结果")) { showResults = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(true)
                 }
@@ -261,7 +263,7 @@ struct PracticeView: View {
                 Button {
                     if currentIndex < set.questions.count - 1 { currentIndex += 1 }
                 } label: {
-                    Label("下一题", systemImage: "chevron.right")
+                    Label(languageStore.t("下一题"), systemImage: "chevron.right")
                 }
                 .buttonStyle(.bordered)
             }
