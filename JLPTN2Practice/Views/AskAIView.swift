@@ -10,6 +10,7 @@ import SwiftUI
 struct AskAIView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var aiSettings: AISettings
+    @EnvironmentObject private var languageStore: LanguageStore
 
     @State private var inputText = ""
     @State private var turns: [AskAITurn] = []
@@ -41,7 +42,7 @@ struct AskAIView: View {
                             if isSending {
                                 HStack(spacing: 8) {
                                     ProgressView()
-                                    Text("AI 思考中…")
+                                    Text(languageStore.t("AI 思考中…"))
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
@@ -62,7 +63,7 @@ struct AskAIView: View {
                 }
                 inputBar
             }
-            .navigationTitle("问AI")
+            .navigationTitle(languageStore.t("问AI"))
             .onAppear { consumePrefill() }
             .onChange(of: router.askAIPrefill) { _, _ in consumePrefill() }
         }
@@ -74,10 +75,10 @@ struct AskAIView: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
-            Text("还没设置 AI：请先在「我的」>「AI解析」里填 API、模型和密钥。")
+            Text(languageStore.t("还没设置 AI：请先在「我的」>「AI解析」里填 API、模型和密钥。"))
                 .font(.subheadline)
             Spacer()
-            Button("去设置") {
+            Button(languageStore.t("去设置")) {
                 router.selectedTab = 4
             }
             .font(.subheadline)
@@ -90,9 +91,9 @@ struct AskAIView: View {
 
     private var emptyHint: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("在题目里选中日文，点工具栏「问AI」，选中的文本会自动填到输入框。")
-            Text("也可以直接在这里输入要问的单词、短语或句子，AI 会按 N2 老师的方式讲解：读音、意思、用法、易混点和例句。")
-            Text("AI 回答仅供参考，关键结论请以官方解析和词典为准。")
+            Text(languageStore.t("在题目里选中日文，点工具栏「问AI」，选中的文本会自动填到输入框。"))
+            Text(languageStore.t("也可以直接在这里输入要问的单词、短语或句子，AI 会按 N2 老师的方式讲解：读音、意思、用法、易混点和例句。"))
+            Text(languageStore.t("AI 回答仅供参考，关键结论请以官方解析和词典为准。"))
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
@@ -120,7 +121,7 @@ struct AskAIView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("输入要问的日文或问题…", text: $inputText, axis: .vertical)
+            TextField(languageStore.t("输入要问的日文或问题…"), text: $inputText, axis: .vertical)
                 .lineLimit(1...5)
                 .padding(10)
                 .background(Color(.systemGray6))
@@ -128,7 +129,7 @@ struct AskAIView: View {
                 .focused($isInputFocused)
                 .submitLabel(.send)
                 .onSubmit { send() }
-            Button("发送") { send() }
+            Button(languageStore.t("发送")) { send() }
                 .buttonStyle(.borderedProminent)
                 .disabled(
                     inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -160,7 +161,7 @@ struct AskAIView: View {
                 let answer = try await AIService.ask(question: question, settings: aiSettings)
                 turns.append(AskAITurn(isUser: false, text: answer))
             } catch {
-                turns.append(AskAITurn(isUser: false, text: "出错了：\(error.localizedDescription)"))
+                turns.append(AskAITurn(isUser: false, text: languageStore.tf("askai.error", error.localizedDescription)))
             }
             isSending = false
         }
