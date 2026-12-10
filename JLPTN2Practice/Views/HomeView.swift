@@ -16,6 +16,7 @@ enum HomeRoute: Hashable {
 struct HomeView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
+    @EnvironmentObject private var languageStore: LanguageStore
     @Environment(\.modelContext) private var modelContext
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
@@ -57,13 +58,6 @@ struct HomeView: View {
             bank: QuestionBank.merged([bankStore.bank, papersStore.bank]))
     }
 
-    private static let monthDayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日"
-        return f
-    }()
-
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
@@ -89,14 +83,14 @@ struct HomeView: View {
                 }
                 .padding()
             }
-            .navigationTitle("今日")
+            .navigationTitle(languageStore.t("今日"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("导出备份") { exportBackup() }
-                        Button("导入备份") { showImporter = true }
+                        Button(languageStore.t("导出备份")) { exportBackup() }
+                        Button(languageStore.t("导入备份")) { showImporter = true }
                     } label: {
-                        Label("备份", systemImage: "square.and.arrow.down")
+                        Label(languageStore.t("备份"), systemImage: "square.and.arrow.down")
                     }
                 }
             }
@@ -107,7 +101,7 @@ struct HomeView: View {
                 defaultFilename: defaultBackupFilename()
             ) { result in
                 if case .failure(let error) = result {
-                    backupErrorMessage = "导出失败：\(error.localizedDescription)"
+                    backupErrorMessage = languageStore.tf("backup.exportFailed", error.localizedDescription)
                     showBackupAlert = true
                 }
             }
@@ -118,10 +112,10 @@ struct HomeView: View {
             ) { result in
                 importBackup(result: result)
             }
-            .alert("备份", isPresented: $showBackupAlert) {
-                Button("好", role: .cancel) {}
+            .alert(languageStore.t("备份"), isPresented: $showBackupAlert) {
+                Button(languageStore.t("好"), role: .cancel) {}
             } message: {
-                Text(backupErrorMessage ?? "备份失败。")
+                Text(backupErrorMessage ?? languageStore.t("备份失败。"))
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -151,18 +145,18 @@ struct HomeView: View {
 
     private func todayCard(byID: [String: AnswerRecord]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(AppConfig.displayDateFormatter.string(from: Date()))
+            Text(languageStore.displayDateString(from: Date()))
                 .font(.title3)
                 .bold()
             if let set = todaySet {
                 let answered = set.questions.filter { byID[$0.id] != nil }.count
-                Text("今天共 \(set.questions.count) 题")
+                Text(languageStore.tf("today.count", set.questions.count))
                     .font(.headline)
                 Text(categoryLine(for: set))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 ProgressView(value: Double(answered), total: Double(max(set.questions.count, 1)))
-                Text("已答 \(answered) / \(set.questions.count) 题")
+                Text(languageStore.tf("answered.count", answered, set.questions.count))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -182,20 +176,20 @@ struct HomeView: View {
                 .controlSize(.large)
             } else if !bank.sets.isEmpty {
                 let latest = bank.sets.last?.setDate ?? ""
-                Text("今天没有新题（题库更新到 \(shortMonthDay(latest))）")
+                Text(languageStore.tf("home.noNewToday", shortMonthDay(latest)))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Button("去复习错题") { selectedTab = 1 }
+                Button(languageStore.t("去复习错题")) { selectedTab = 1 }
                     .buttonStyle(.bordered)
             } else {
-                Text("题库暂无题目，请稍后再试。")
+                Text(languageStore.t("题库暂无题目，请稍后再试。"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button {
                     Task { await syncBankForToday() }
                 } label: {
                     HStack {
-                        Text("立即同步")
+                        Text(languageStore.t("立即同步"))
                         if isSyncingBank {
                             ProgressView()
                         }
@@ -216,16 +210,15 @@ struct HomeView: View {
     }
 
     private func buttonTitle(answered: Int, total: Int) -> String {
-        if answered == 0 { return "开始练习" }
-        if answered < total { return "继续练习" }
-        return "查看结果与错题"
+        if answered == 0 { return languageStore.t("开始练习") }
+        if answered < total { return languageStore.t("继续练习") }
+        return languageStore.t("查看结果与错题")
     }
 
     private func categoryLine(for set: DailySet) -> String {
         set.groups
             .map { letter in
-                let info = CategoryInfo.forGroup(letter)
-                return "\(letter) \(info.chineseName)"
+                "\(letter) \(languageStore.categoryName(for: letter))"
             }
             .joined(separator: " · ")
     }
@@ -235,11 +228,11 @@ struct HomeView: View {
     private var statsBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 0) {
-                statCell(value: "\(stats.streakDays)", label: "连续练习（天）")
+                statCell(value: "\(stats.streakDays)", label: languageStore.t("连续练习（天）"))
                 Divider().padding(.horizontal, 8)
-                statCell(value: "\(stats.answeredDays)", label: "累计练习（天）")
+                statCell(value: "\(stats.answeredDays)", label: languageStore.t("累计练习（天）"))
                 Divider().padding(.horizontal, 8)
-                statCell(value: "\(Int(stats.accuracy * 100))%", label: "总正确率")
+                statCell(value: "\(Int(stats.accuracy * 100))%", label: languageStore.t("总正确率"))
             }
             Divider()
             ForEach(CategoryInfo.all, id: \.letter) { info in
@@ -275,13 +268,13 @@ struct HomeView: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(Color(.systemGray5)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(info.chineseName)
+                Text(languageStore.categoryName(for: info.letter))
                     .font(.subheadline)
                 ProgressView(value: accuracy)
                     .tint(accuracy >= 0.8 ? .green : accuracy >= 0.5 ? .orange : .red)
             }
             Spacer()
-            Text(answered == 0 ? "未练" : "\(Int(accuracy * 100))% · \(answered)题")
+            Text(answered == 0 ? languageStore.t("未练") : languageStore.tf("home.categoryAccuracy", Int(accuracy * 100), answered))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -290,7 +283,7 @@ struct HomeView: View {
 
     private func shortMonthDay(_ setDate: String) -> String {
         if let date = AppConfig.setDateFormatter.date(from: setDate) {
-            return Self.monthDayFormatter.string(from: date)
+            return languageStore.monthDayString(from: date)
         }
         return setDate
     }
@@ -305,7 +298,7 @@ struct HomeView: View {
     }
 
     private var bankSourceFootnote: some View {
-        Text("题库共 \(bank.sets.count) 套 · \(bank.questions.count) 题 · 来源：\(bankStore.source.label)")
+        Text(languageStore.tf("home.bankFootnote", bank.sets.count, bank.questions.count, bankStore.source.label))
             .font(.footnote)
             .foregroundStyle(.tertiary)
     }
@@ -326,7 +319,7 @@ struct HomeView: View {
     private func importBackup(result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
-            backupErrorMessage = "选择文件失败：\(error.localizedDescription)"
+            backupErrorMessage = languageStore.tf("backup.selectFailed", error.localizedDescription)
             showBackupAlert = true
         case .success(let urls):
             guard let url = urls.first else { return }
@@ -339,7 +332,7 @@ struct HomeView: View {
                 let file = try decoder.decode(BackupFile.self, from: data)
                 try BackupIO.merge(file, into: modelContext)
             } catch {
-                backupErrorMessage = "导入失败：\(error.localizedDescription)"
+                backupErrorMessage = languageStore.tf("backup.importFailed", error.localizedDescription)
                 showBackupAlert = true
             }
         }
