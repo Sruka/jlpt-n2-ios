@@ -219,12 +219,15 @@ struct PracticeStats {
 
     /// 答错的题目（按传入顺序返回，调用方先按 answeredDate 排好序）：
     /// 每日题库 + 真题都算，题库里找不到的跳过。
+    /// excluding：已移出（归档）的题号，这些题不算错题（在以往错题里看）。
     /// 错题页和错题 Tab 角标共用这里。
     static func wrongAnswers(
-        answers: [AnswerRecord], questionByID: [String: Question]
+        answers: [AnswerRecord], questionByID: [String: Question],
+        excluding archivedIDs: Set<String> = []
     ) -> [(question: Question, answer: AnswerRecord)] {
         answers.compactMap { answer in
             guard !answer.isCorrect,
+                  !archivedIDs.contains(answer.questionID),
                   let question = questionByID[answer.questionID] else { return nil }
             return (question, answer)
         }
