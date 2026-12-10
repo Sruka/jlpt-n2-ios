@@ -8,6 +8,7 @@ import SwiftData
 struct MistakesView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
+    @EnvironmentObject private var archive: MistakeArchive
     @Query(sort: \AnswerRecord.answeredDate, order: .reverse) private var allAnswers: [AnswerRecord]
 
     /// 每日题库 + 真题合并后的题库（id 不冲突，共用一个 questionByID）。
@@ -15,9 +16,11 @@ struct MistakesView: View {
         QuestionBank.merged([bankStore.bank, papersStore.bank])
     }
 
+    /// 错题（已移出的不在这里显示，在「我的」>「以往错题」里看）。
     private var wrongQuestions: [(question: Question, answer: AnswerRecord)] {
         PracticeStats.wrongAnswers(
-            answers: allAnswers, questionByID: mergedBank.questionByID)
+            answers: allAnswers, questionByID: mergedBank.questionByID,
+            excluding: archive.archivedIDs)
     }
 
     /// 该题在原套里的真实位置（第几题 / 共几题），用于详情页标题。
@@ -81,6 +84,8 @@ struct MistakeDetailView: View {
     let total: Int
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var archive: MistakeArchive
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
 
@@ -90,6 +95,11 @@ struct MistakeDetailView: View {
     /// 当前的答题记录（重做后自动更新，卡片随之显示新结果）。
     private var currentAnswer: AnswerRecord? {
         allAnswers.first { $0.questionID == question.id }
+    }
+
+    /// 这道题是否已移出（归档）：在错题页显示「移出错题」，在以往错题里显示「移回错题」。
+    private var isArchived: Bool {
+        archive.isArchived(question.id)
     }
 
     var body: some View {
@@ -107,6 +117,9 @@ struct MistakeDetailView: View {
                             PracticeData.saveAnswer(
                                 context: modelContext, question: question,
                                 selectedIndex: selected)
+                            // 重做即取消移出：重做后答错了会重新回到错题页，
+                            // 答对了则直接不再是错题。
+                            archive.unarchive(question.id)
                             redoing = false
                         })
                         .padding(.horizontal)
@@ -119,8 +132,23 @@ struct MistakeDetailView: View {
                         allMarks: allMarks,
                         interactive: false)
                         .padding(.horizontal)
-                    Button("重新作答") { redoing = true }
-                        .buttonStyle(.borderedProminent)
+                    HStack(spacing: 12) {
+                        Button("重新作答") { redoing = true }
+                            .buttonStyle(.borderedProminent)
+                        if isArchived {
+                            Button("移回错题") {
+                                archive.unarchive(question.id)
+                                dismiss()
+                            }
+                            .buttonStyle(.bordered)
+                        } else {
+                            Button("移出错题") {
+                                archive.archive(question.id)
+                                dismiss()
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
                 }
             }
             .padding(.vertical)
