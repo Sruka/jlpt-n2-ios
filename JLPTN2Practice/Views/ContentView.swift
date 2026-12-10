@@ -12,6 +12,7 @@ struct ContentView: View {
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var archive: MistakeArchive
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
 
     /// 错题数（每日题库 + 真题都算，已移出的不算），用于错题 Tab 角标。
@@ -26,23 +27,23 @@ struct ContentView: View {
         TabView(selection: $router.selectedTab) {
             HomeView(selectedTab: $router.selectedTab)
                 .tabItem {
-                    Label("今日", systemImage: "sun.max.fill")
+                    Label(languageStore.t("今日"), systemImage: "sun.max.fill")
                 }
                 .tag(0)
             mistakesTab
             PastPapersView()
                 .tabItem {
-                    Label("真题", systemImage: "doc.text.fill")
+                    Label(languageStore.t("真题"), systemImage: "doc.text.fill")
                 }
                 .tag(2)
             AskAIView()
                 .tabItem {
-                    Label("问AI", systemImage: "sparkles")
+                    Label(languageStore.t("问AI"), systemImage: "sparkles")
                 }
                 .tag(3)
             ProfileView()
                 .tabItem {
-                    Label("我的", systemImage: "person.fill")
+                    Label(languageStore.t("我的"), systemImage: "person.fill")
                 }
                 .tag(4)
         }
@@ -53,14 +54,14 @@ struct ContentView: View {
         if wrongCount > 0 {
             MistakesView()
                 .tabItem {
-                    Label("错题", systemImage: "xmark.circle.fill")
+                    Label(languageStore.t("错题"), systemImage: "xmark.circle.fill")
                 }
                 .tag(1)
                 .badge(wrongCount)
         } else {
             MistakesView()
                 .tabItem {
-                    Label("错题", systemImage: "xmark.circle.fill")
+                    Label(languageStore.t("错题"), systemImage: "xmark.circle.fill")
                 }
                 .tag(1)
         }
