@@ -7,6 +7,7 @@ import SwiftData
 struct HistoryDetailView: View {
     let set: DailySet
 
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
 
@@ -33,12 +34,12 @@ struct HistoryDetailView: View {
             VStack(spacing: 16) {
                 if isComplete {
                     HStack {
-                        Text("估分 \(estimatedScore)")
+                        Text(languageStore.tf("results.score", estimatedScore))
                             .font(.title2)
                             .bold()
                             .monospacedDigit()
                         Spacer()
-                        Text("答对 \(set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count)/\(set.questions.count) 题")
+                        Text(languageStore.tf("history.correct", set.questions.filter { answersByID[$0.id]?.isCorrect == true }.count, set.questions.count))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -57,7 +58,7 @@ struct HistoryDetailView: View {
                             allMarks: allMarks,
                             interactive: false)
                         if answer == nil {
-                            Text("未作答")
+                            Text(languageStore.t("未作答"))
                                 .font(.footnote)
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 4)
@@ -67,16 +68,13 @@ struct HistoryDetailView: View {
             }
             .padding()
         }
-        .navigationTitle("\(formattedDate) · \(answeredCount)/\(set.questions.count) 题")
+        .navigationTitle("\(formattedDate) · \(languageStore.tf("history.count", answeredCount, set.questions.count))")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var formattedDate: String {
         if let date = AppConfig.setDateFormatter.date(from: set.setDate) {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "zh_CN")
-            formatter.dateFormat = "M月d日"
-            return formatter.string(from: date)
+            return languageStore.monthDayString(from: date)
         }
         return set.setDate
     }
