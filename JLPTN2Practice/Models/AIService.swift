@@ -146,15 +146,15 @@ enum AIService {
         var errorDescription: String? {
             switch self {
             case .notConfigured:
-                return "请先在「我的」>「AI解析」里设置 API、模型和密钥。"
+                return LanguageStore.localized("ai.error.notConfigured")
             case .badURL:
-                return "API 地址不对，请检查「我的」>「AI解析」里的 API 设置。"
+                return LanguageStore.localized("ai.error.badURL")
             case .httpError(let code, let body):
-                return "请求失败（\(code)）：\(body)"
+                return LanguageStore.localizedFormat("ai.error.http", code, body)
             case .emptyResponse:
-                return "AI 没有返回内容，请重试。"
+                return LanguageStore.localized("ai.error.empty")
             case .decodeError:
-                return "返回内容解析失败，请检查 API 是否为 OpenAI 兼容格式。"
+                return LanguageStore.localized("ai.error.decode")
             }
         }
     }
