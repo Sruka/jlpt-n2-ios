@@ -11,12 +11,15 @@ struct ContentView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var archive: MistakeArchive
     @Query private var allAnswers: [AnswerRecord]
 
-    /// 错题数（每日题库 + 真题都算），用于错题 Tab 角标。
+    /// 错题数（每日题库 + 真题都算，已移出的不算），用于错题 Tab 角标。
     private var wrongCount: Int {
         let byID = QuestionBank.merged([bankStore.bank, papersStore.bank]).questionByID
-        return PracticeStats.wrongAnswers(answers: allAnswers, questionByID: byID).count
+        return PracticeStats.wrongAnswers(
+            answers: allAnswers, questionByID: byID,
+            excluding: archive.archivedIDs).count
     }
 
     var body: some View {
