@@ -14,6 +14,7 @@ struct MojiLookupCardView: View {
     let word: String
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var languageStore: LanguageStore
     @StateObject private var audioPlayer = MojiPronunciationPlayer()
 
     private enum LookupState {
@@ -39,7 +40,7 @@ struct MojiLookupCardView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button(languageStore.t("关闭")) { dismiss() }
                 }
             }
         }
@@ -53,7 +54,7 @@ struct MojiLookupCardView: View {
         case .loading:
             VStack(spacing: 16) {
                 ProgressView()
-                Text("正在查「\(word)」…")
+                Text(languageStore.tf("moji.searching", word))
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -180,7 +181,7 @@ struct MojiLookupCardView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(
-                                audioPlayer.isPlaying ? "正在播放发音" : "播放发音")
+                                audioPlayer.isPlaying ? languageStore.t("正在播放发音") : languageStore.t("播放发音"))
                         }
                     }
                     if let romaji = entry.romaji, !romaji.isEmpty {
@@ -213,7 +214,7 @@ struct MojiLookupCardView: View {
                 // 例句（最多 3 条）
                 if !entry.examples.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("例句")
+                        Text(languageStore.t("例句"))
                             .font(.headline)
                         ForEach(Array(entry.examples.enumerated()), id: \.offset) { _, example in
                             VStack(alignment: .leading, spacing: 4) {
@@ -234,7 +235,7 @@ struct MojiLookupCardView: View {
                     AppConfig.openWordInMoji(word)
                     dismiss()
                 } label: {
-                    Label("在 Moji 打开", systemImage: "arrow.up.forward.app")
+                    Label(languageStore.t("在 Moji 打开"), systemImage: "arrow.up.forward.app")
                         .font(.subheadline)
                 }
                 .buttonStyle(.plain)
@@ -252,15 +253,15 @@ struct MojiLookupCardView: View {
             Image(systemName: "magnifyingglass")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            Text("未找到「\(word)」")
+            Text(languageStore.tf("moji.notFound", word))
                 .font(.headline)
             Text(word.count > 10
-                 ? "选词太长了，换个短一点的词试试。"
-                 : "Moji辞書里没有这个词，换个词试试，或去 Moji 网页搜索。")
+                 ? languageStore.t("选词太长了，换个短一点的词试试。")
+                 : languageStore.t("Moji辞書里没有这个词，换个词试试，或去 Moji 网页搜索。"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("在 Moji 中搜索") {
+            Button(languageStore.t("在 Moji 中搜索")) {
                 AppConfig.openWordInMoji(word)
                 dismiss()
             }
@@ -277,17 +278,17 @@ struct MojiLookupCardView: View {
             Image(systemName: "wifi.exclamationmark")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            Text("查词失败")
+            Text(languageStore.t("查词失败"))
                 .font(.headline)
-            Text("没能打开 Moji辞書，请检查网络后重试。")
+            Text(languageStore.t("没能打开 Moji辞書，请检查网络后重试。"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("重试") {
+            Button(languageStore.t("重试")) {
                 Task { await lookup() }
             }
             .buttonStyle(.borderedProminent)
-            Button("在 Moji 中搜索") {
+            Button(languageStore.t("在 Moji 中搜索")) {
                 if AppConfig.openWordInMoji(word) {
                     dismiss()
                 }
