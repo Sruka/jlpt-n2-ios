@@ -302,6 +302,30 @@ final class LanguageStore: ObservableObject {
             .ja: "言語",
             .ko: "언어",
         ],
+        "词典": [
+            .zhHant: "詞典",
+            .en: "Dictionary",
+            .ja: "辞書",
+            .ko: "사전",
+        ],
+        "Moji 辞书": [
+            .zhHant: "Moji 辭書",
+            .en: "Moji Dictionary",
+            .ja: "Moji辞書",
+            .ko: "Moji 사전",
+        ],
+        "Apple 词典": [
+            .zhHant: "Apple 詞典",
+            .en: "Apple Dictionary",
+            .ja: "Apple 辞書",
+            .ko: "Apple 사전",
+        ],
+        "选词查词时用的词典。Moji 辞书适合查日语；Apple 词典用系统自带词典，查不到时会回到 Moji。": [
+            .zhHant: "選詞查詞時用的詞典。Moji 辭書適合查日語；Apple 詞典用系統自帶詞典，查不到時會回到 Moji。",
+            .en: "Dictionary used when looking up a selected word. Moji is best for Japanese; Apple Dictionary uses the system dictionaries and falls back to Moji when no definition is found.",
+            .ja: "単語を選択して調べるときに使う辞書。Moji辞書は日本語の検索に最適です。Apple辞書はシステム内蔵の辞書を使い、見つからない場合はMojiに戻ります。",
+            .ko: "단어를 선택해 찾을 때 사용하는 사전입니다. Moji 사전은 일본어 검색에 적합하고, Apple 사전은 시스템 내장 사전을 사용하며 정의를 찾지 못하면 Moji로 돌아갑니다.",
+        ],
         "题库同步": [
             .zhHant: "題庫同步",
             .en: "Question Bank Sync",
