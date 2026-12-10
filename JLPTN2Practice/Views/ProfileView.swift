@@ -14,6 +14,7 @@ struct ProfileView: View {
     @EnvironmentObject private var aiSettings: AISettings
     @EnvironmentObject private var archive: MistakeArchive
     @EnvironmentObject private var languageStore: LanguageStore
+    @EnvironmentObject private var dictionarySettings: DictionarySettings
     @State private var isSyncing = false
     @State private var syncMessage: String?
 
@@ -86,6 +87,16 @@ struct ProfileView: View {
                             Text(lang.nativeName).tag(lang)
                         }
                     }
+                }
+                Section(languageStore.t("词典")) {
+                    Picker(languageStore.t("词典"), selection: $dictionarySettings.choice) {
+                        ForEach(DictionaryChoice.allCases, id: \.self) { choice in
+                            Text(choice.displayName).tag(choice)
+                        }
+                    }
+                    Text(languageStore.t("选词查词时用的词典。Moji 辞书适合查日语；Apple 词典用系统自带词典，查不到时会回到 Moji。"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Section(languageStore.t("题库同步")) {
                     HStack {
