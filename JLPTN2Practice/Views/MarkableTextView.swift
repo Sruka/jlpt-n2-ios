@@ -359,6 +359,15 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: - 浮动工具栏
 
+    /// 工具栏查词按钮的标题：按当前词典选择显示。
+    /// Moji → "Moji辞書"；Apple → 按当前语言的"词典"。
+    /// 工具栏每次弹出时重建按钮，改词典后下次弹出即生效。
+    private var dictionaryButtonTitle: String {
+        DictionarySettings.currentChoice() == .apple
+            ? LanguageStore.localized("词典")
+            : "Moji辞書"
+    }
+
     /// 给选词工具栏补上「问AI」按钮（上层接了 onAskAI 时才有）：
     /// 点后把选中的文本带到问AI页。点选标记的工具栏（无选区）不补。
     /// 文案按当前语言（静态方法，按 UserDefaults 里的语言查字典；工具栏每次
@@ -374,7 +383,7 @@ final class MarkableTextViewInternal: UITextView {
         // 回顾模式（不允许标记）：只提供 Moji 查词和问AI，不显示高亮/划线。
         guard allowMarking else {
             presentToolbar(buttons: withAskAI([
-                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
+                (dictionaryButtonTitle, { [weak self] in self?.requestMojiLookup() }),
             ]), anchor: anchor)
             return
         }
@@ -390,7 +399,7 @@ final class MarkableTextViewInternal: UITextView {
             presentToolbar(buttons: withAskAI([
                 (LanguageStore.localized("高亮"), { [weak self] in self?.applyMark(kind: .highlight) }),
                 (LanguageStore.localized("划线"), { [weak self] in self?.applyMark(kind: .underline) }),
-                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
+                (dictionaryButtonTitle, { [weak self] in self?.requestMojiLookup() }),
             ]), anchor: anchor)
             return
         }
@@ -402,7 +411,7 @@ final class MarkableTextViewInternal: UITextView {
             presentToolbar(buttons: withAskAI([
                 (toggleTitle, { [weak self] in self?.toggleMarkKind(pair.original) }),
                 (LanguageStore.localized("取消标记"), { [weak self] in self?.removeMark(pair.original) }),
-                ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
+                (dictionaryButtonTitle, { [weak self] in self?.requestMojiLookup() }),
             ]), anchor: anchor)
             return
         }
@@ -410,7 +419,7 @@ final class MarkableTextViewInternal: UITextView {
         let targets = overlapped.map(\.original)
         presentToolbar(buttons: withAskAI([
             (LanguageStore.localized("取消标记"), { [weak self] in self?.removeMarks(targets) }),
-            ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
+            (dictionaryButtonTitle, { [weak self] in self?.requestMojiLookup() }),
         ]), anchor: anchor)
     }
 
@@ -608,7 +617,10 @@ final class MarkableTextViewInternal: UITextView {
         dismissToolbarAndSelection()
     }
 
-    /// 点工具栏「Moji辞書」：有上层接手时弹出 App 内查词卡片；
+    /// 点工具栏查词按钮：按「我的」>「词典」的选择决定查哪里。
+    /// 选了 Apple 词典、且系统词典里有这个词：弹出 Apple 系统词典；
+    /// 系统词典查不到时回到 Moji（Moji 覆盖日语词更全）。
+    /// 选 Moji：有上层接手时弹出 App 内查词卡片；
     /// 没有接手时走原来的跳转逻辑（打开 Moji App/网页）。
     /// 查词卡片失败 / 未找到时的回落也走 openSelectedTextInMoji(word:)。
     /// 选词太长（超过 mojiMaxWordLength 个字）时 Moji 接口查不到，
@@ -623,11 +635,35 @@ final class MarkableTextViewInternal: UITextView {
             word = firstWord(in: selection) ?? String(word.prefix(Self.mojiMaxWordLength))
         }
         dismissToolbarAndSelection()
+        if DictionarySettings.currentChoice() == .apple,
+           UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: word) {
+            presentAppleDictionary(for: word)
+            return
+        }
         if let onMojiLookup {
             onMojiLookup(word)
         } else {
             openSelectedTextInMoji(word: word)
         }
+    }
+
+    /// 弹出 Apple 系统词典（UIReferenceLibraryViewController）。
+    /// 沿响应链找一个 ViewController 来弹出；找不到则用 window 的顶层 VC。
+    private func presentAppleDictionary(for word: String) {
+        let dictVC = UIReferenceLibraryViewController(term: word)
+        var responder: UIResponder? = self
+        while let r = responder {
+            if let vc = r as? UIViewController {
+                vc.present(dictVC, animated: true)
+                return
+            }
+            responder = r.next
+        }
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        top?.present(dictVC, animated: true)
     }
 
     /// 点工具栏「问AI」：把选中的文本带到问AI页（输入框预填该文本）。
