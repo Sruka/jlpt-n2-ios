@@ -18,6 +18,7 @@ struct JLPTN2PracticeApp: App {
     @StateObject private var aiSettings = AISettings()
     @StateObject private var archive = MistakeArchive()
     @StateObject private var languageStore = LanguageStore()
+    @StateObject private var dictionarySettings = DictionarySettings()
     @Environment(\.scenePhase) private var scenePhase
 
     private let container: ModelContainer
@@ -51,6 +52,7 @@ struct JLPTN2PracticeApp: App {
                 .environmentObject(aiSettings)
                 .environmentObject(archive)
                 .environmentObject(languageStore)
+                .environmentObject(dictionarySettings)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task {
