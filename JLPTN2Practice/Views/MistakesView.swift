@@ -9,6 +9,7 @@ struct MistakesView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var archive: MistakeArchive
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query(sort: \AnswerRecord.answeredDate, order: .reverse) private var allAnswers: [AnswerRecord]
 
     /// 每日题库 + 真题合并后的题库（id 不冲突，共用一个 questionByID）。
@@ -35,9 +36,9 @@ struct MistakesView: View {
             Group {
                 if wrongQuestions.isEmpty {
                     ContentUnavailableView(
-                        "暂无错题",
+                        languageStore.t("暂无错题"),
                         systemImage: "checkmark.circle",
-                        description: Text("答错的题目会出现在这里，方便随时回顾。"))
+                        description: Text(languageStore.t("答错的题目会出现在这里，方便随时回顾。")))
                 } else {
                     List(wrongQuestions, id: \.question.id) { item in
                         NavigationLink {
@@ -48,7 +49,7 @@ struct MistakesView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text("\(item.question.group) \(item.question.category.chineseName)")
+                                    Text("\(item.question.group) \(languageStore.categoryName(for: item.question.group))")
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                     Spacer()
@@ -65,15 +66,12 @@ struct MistakesView: View {
                     }
                 }
             }
-            .navigationTitle("错题")
+            .navigationTitle(languageStore.t("错题"))
         }
     }
 
     private func answeredDateText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "M月d日"
-        return formatter.string(from: date)
+        languageStore.monthDayString(from: date)
     }
 }
 
@@ -86,6 +84,7 @@ struct MistakeDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var archive: MistakeArchive
+    @EnvironmentObject private var languageStore: LanguageStore
     @Query private var allAnswers: [AnswerRecord]
     @Query private var allMarks: [MarkRecord]
 
@@ -133,16 +132,16 @@ struct MistakeDetailView: View {
                         interactive: false)
                         .padding(.horizontal)
                     HStack(spacing: 12) {
-                        Button("重新作答") { redoing = true }
+                        Button(languageStore.t("重新作答")) { redoing = true }
                             .buttonStyle(.borderedProminent)
                         if isArchived {
-                            Button("移回错题") {
+                            Button(languageStore.t("移回错题")) {
                                 archive.unarchive(question.id)
                                 dismiss()
                             }
                             .buttonStyle(.bordered)
                         } else {
-                            Button("移出错题") {
+                            Button(languageStore.t("移出错题")) {
                                 archive.archive(question.id)
                                 dismiss()
                             }
@@ -153,7 +152,7 @@ struct MistakeDetailView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle("错题详情")
+        .navigationTitle(languageStore.t("错题详情"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
