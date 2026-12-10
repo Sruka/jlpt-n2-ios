@@ -361,9 +361,11 @@ final class MarkableTextViewInternal: UITextView {
 
     /// 给选词工具栏补上「问AI」按钮（上层接了 onAskAI 时才有）：
     /// 点后把选中的文本带到问AI页。点选标记的工具栏（无选区）不补。
+    /// 文案按当前语言（静态方法，按 UserDefaults 里的语言查字典；工具栏每次
+    /// 弹出时重建按钮，改语言后下次弹出即生效）。
     private func withAskAI(_ buttons: [(String, () -> Void)]) -> [(String, () -> Void)] {
         guard onAskAI != nil else { return buttons }
-        return buttons + [("问AI", { [weak self] in self?.requestAskAI() })]
+        return buttons + [(LanguageStore.localized("问AI"), { [weak self] in self?.requestAskAI() })]
     }
 
     func showSelectionToolbar() {
@@ -386,8 +388,8 @@ final class MarkableTextViewInternal: UITextView {
         }
         if overlapped.isEmpty {
             presentToolbar(buttons: withAskAI([
-                ("高亮", { [weak self] in self?.applyMark(kind: .highlight) }),
-                ("划线", { [weak self] in self?.applyMark(kind: .underline) }),
+                (LanguageStore.localized("高亮"), { [weak self] in self?.applyMark(kind: .highlight) }),
+                (LanguageStore.localized("划线"), { [weak self] in self?.applyMark(kind: .underline) }),
                 ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
             ]), anchor: anchor)
             return
@@ -396,10 +398,10 @@ final class MarkableTextViewInternal: UITextView {
            let pair = overlapped.first,
            selStart >= pair.display.start, selEnd <= pair.display.end {
             // 选区完全落在单个标记内：可改样式 / 取消
-            let toggleTitle = pair.original.kind == .highlight ? "改成划线" : "改成高亮"
+            let toggleTitle = pair.original.kind == .highlight ? LanguageStore.localized("改成划线") : LanguageStore.localized("改成高亮")
             presentToolbar(buttons: withAskAI([
                 (toggleTitle, { [weak self] in self?.toggleMarkKind(pair.original) }),
-                ("取消标记", { [weak self] in self?.removeMark(pair.original) }),
+                (LanguageStore.localized("取消标记"), { [weak self] in self?.removeMark(pair.original) }),
                 ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
             ]), anchor: anchor)
             return
@@ -407,18 +409,18 @@ final class MarkableTextViewInternal: UITextView {
         // 选区横跨多个标记或只盖住标记的一部分：只提供取消（删掉所有相交的标记）
         let targets = overlapped.map(\.original)
         presentToolbar(buttons: withAskAI([
-            ("取消标记", { [weak self] in self?.removeMarks(targets) }),
+            (LanguageStore.localized("取消标记"), { [weak self] in self?.removeMarks(targets) }),
             ("Moji辞書", { [weak self] in self?.requestMojiLookup() }),
         ]), anchor: anchor)
     }
 
     func showMarkToolbar(for mark: TextMark) {
-        let toggleTitle = mark.kind == .highlight ? "改成划线" : "改成高亮"
+        let toggleTitle = mark.kind == .highlight ? LanguageStore.localized("改成划线") : LanguageStore.localized("改成高亮")
         guard let position = position(from: beginningOfDocument, offset: mark.start) else { return }
         let anchor = caretRect(for: position)
         presentToolbar(buttons: [
             (toggleTitle, { [weak self] in self?.toggleMarkKind(mark) }),
-            ("取消标记", { [weak self] in self?.removeMark(mark) }),
+            (LanguageStore.localized("取消标记"), { [weak self] in self?.removeMark(mark) }),
         ], anchor: anchor)
     }
 
