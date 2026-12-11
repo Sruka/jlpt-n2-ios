@@ -15,17 +15,11 @@ struct AskAIView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var aiSettings: AISettings
     @EnvironmentObject private var languageStore: LanguageStore
+    /// 共享对话：弹层和 Tab 共用同一份，关弹层不丢。
+    @EnvironmentObject private var askAIStore: AskAIStore
 
     @State private var inputText = ""
-    @State private var turns: [AskAITurn] = []
-    @State private var isSending = false
     @FocusState private var isInputFocused: Bool
-
-    private struct AskAITurn: Identifiable {
-        let id = UUID()
-        let isUser: Bool
-        let text: String
-    }
 
     var body: some View {
         NavigationStack {
@@ -36,14 +30,14 @@ struct AskAIView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
-                            if turns.isEmpty {
+                            if askAIStore.turns.isEmpty {
                                 emptyHint
                             }
-                            ForEach(turns) { turn in
+                            ForEach(askAIStore.turns) { turn in
                                 turnBubble(turn)
                                     .id(turn.id)
                             }
-                            if isSending {
+                            if askAIStore.isSending {
                                 HStack(spacing: 8) {
                                     ProgressView()
                                     Text(languageStore.t("AI 思考中…"))
@@ -57,8 +51,8 @@ struct AskAIView: View {
                         }
                         .padding(16)
                     }
-                    .onChange(of: turns.count) { _, _ in
-                        if let last = turns.last {
+                    .onChange(of: askAIStore.turns.count) { _, _ in
+                        if let last = askAIStore.turns.last {
                             withAnimation {
                                 proxy.scrollTo(last.id, anchor: .bottom)
                             }
@@ -147,7 +141,7 @@ struct AskAIView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(
                     inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        || isSending)
+                        || askAIStore.isSending)
         }
         .padding(12)
         .background(Color(.systemBackground))
@@ -163,21 +157,12 @@ struct AskAIView: View {
         isInputFocused = true
     }
 
+    /// 发送：输入框清空后交给共享 store（对话记进共享状态，关弹层不丢）。
     private func send() {
         let question = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isSending else { return }
-        turns.append(AskAITurn(isUser: true, text: question))
+        guard !question.isEmpty, !askAIStore.isSending else { return }
         inputText = ""
         isInputFocused = false
-        isSending = true
-        Task {
-            do {
-                let answer = try await AIService.ask(question: question, settings: aiSettings)
-                turns.append(AskAITurn(isUser: false, text: answer))
-            } catch {
-                turns.append(AskAITurn(isUser: false, text: languageStore.tf("askai.error", error.localizedDescription)))
-            }
-            isSending = false
-        }
+        askAIStore.send(question: question, settings: aiSettings, languageStore: languageStore)
     }
 }
