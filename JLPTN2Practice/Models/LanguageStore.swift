@@ -512,6 +512,12 @@ final class LanguageStore: ObservableObject {
             .ja: "バックアップ",
             .ko: "백업",
         ],
+        "备份包含答题记录和标记，换手机或重装后导入可以恢复。": [
+            .zhHant: "備份包含答題記錄和標記，換手機或重裝後匯入可以恢復。",
+            .en: "A backup contains your answers and marks. Import it after switching phones or reinstalling to restore them.",
+            .ja: "バックアップには解答記録とマークが含まれます。機種変更や再インストール後に読み込むと復元できます。",
+            .ko: "백업에는 답안 기록과 표시가 포함됩니다. 기기를 바꾸거나 다시 설치한 후 가져오면 복원할 수 있습니다.",
+        ],
         "导出备份": [
             .zhHant: "匯出備份",
             .en: "Export Backup",
@@ -571,6 +577,13 @@ final class LanguageStore: ObservableObject {
             .ja: "%d / %d問 回答済み",
             .ko: "%d / %d문제 답변 완료",
         ],
+        "remaining.unanswered": [
+            .zhHans: "还剩 %d 题",
+            .zhHant: "還剩 %d 題",
+            .en: "%d unanswered",
+            .ja: "あと%d問",
+            .ko: "%d문제 남음",
+        ],
         "开始练习": [
             .zhHant: "開始練習",
             .en: "Start Practice",
@@ -614,6 +627,13 @@ final class LanguageStore: ObservableObject {
             .ja: "連続学習日数",
             .ko: "연속 학습일",
         ],
+        "streak.days": [
+            .zhHans: "连续 %d 天",
+            .zhHant: "連續 %d 天",
+            .en: "%d-day streak",
+            .ja: "%d日連続",
+            .ko: "%d일 연속",
+        ],
         "累计练习（天）": [
             .zhHant: "累計練習（天）",
             .en: "Total Days",
@@ -639,12 +659,23 @@ final class LanguageStore: ObservableObject {
             .ja: "%d%%・%d問",
             .ko: "%d%% · %d문제",
         ],
-        "home.bankFootnote": [
-            .zhHans: "题库共 %d 套 · %d 题 · 来源：%@",
-            .zhHant: "題庫共 %d 套 · %d 題 · 來源：%@",
-            .en: "%d sets · %d questions · Source: %@",
-            .ja: "%dセット・%d問・ソース：%@",
-            .ko: "%d세트 · %d문제 · 출처: %@",
+        "尚未练习，点击开始": [
+            .zhHant: "尚未練習，點此開始",
+            .en: "Not practiced yet — tap to start",
+            .ja: "まだ学習していません。タップして始める",
+            .ko: "아직 학습하지 않음 — 눌러서 시작",
+        ],
+        "学习统计": [
+            .zhHant: "學習統計",
+            .en: "Study Stats",
+            .ja: "学習統計",
+            .ko: "학습 통계",
+        ],
+        "专项练习": [
+            .zhHant: "專項練習",
+            .en: "Focused Practice",
+            .ja: "分野別練習",
+            .ko: "분야별 연습",
         ],
 
         // MARK: 练习页
@@ -701,6 +732,37 @@ final class LanguageStore: ObservableObject {
             .en: "See Results",
             .ja: "結果を見る",
             .ko: "결과 보기",
+        ],
+        "字号": [
+            .zhHant: "字號",
+            .en: "Font Size",
+            .ja: "文字サイズ",
+            .ko: "글자 크기",
+        ],
+        "行距": [
+            .zhHant: "行距",
+            .en: "Line Spacing",
+            .ja: "行間",
+            .ko: "줄 간격",
+        ],
+        "上拉答题": [
+            .zhHant: "上拉答題",
+            .en: "Swipe up to answer",
+            .ja: "上にスワイプして回答",
+            .ko: "위로 밀어 문제 풀기",
+        ],
+        "practice.selectHint": [
+            .zhHans: "双击选中日文单词，可以高亮、划线或查词。",
+            .zhHant: "雙擊選中日文單詞，可以高亮、劃線或查詞。",
+            .en: "Double-tap a Japanese word to select it — you can highlight it, underline it, or look it up.",
+            .ja: "日本語の単語をダブルタップして選択すると、ハイライト・下線・辞書検索ができます。",
+            .ko: "일본어 단어를 두 번 눌러 선택하면 형광펜, 밑줄, 사전 검색을 할 수 있습니다.",
+        ],
+        "小提示": [
+            .zhHant: "小提示",
+            .en: "Tip",
+            .ja: "ヒント",
+            .ko: "팁",
         ],
         "question.numberAccessibility": [
             .zhHans: "第 %d 题，%@",
@@ -924,6 +986,54 @@ final class LanguageStore: ObservableObject {
             .ja: "間違いに戻す",
             .ko: "오답으로 되돌리기",
         ],
+        "开始复习": [
+            .zhHant: "開始複習",
+            .en: "Start Review",
+            .ja: "復習を始める",
+            .ko: "복습 시작",
+        ],
+        "类别": [
+            .zhHant: "類別",
+            .en: "Category",
+            .ja: "分野",
+            .ko: "분야",
+        ],
+        "全部": [
+            .zhHant: "全部",
+            .en: "All",
+            .ja: "すべて",
+            .ko: "전체",
+        ],
+        "每日练习": [
+            .zhHant: "每日練習",
+            .en: "Daily Practice",
+            .ja: "毎日の練習",
+            .ko: "매일 연습",
+        ],
+        "撤销": [
+            .zhHant: "撤銷",
+            .en: "Undo",
+            .ja: "元に戻す",
+            .ko: "실행 취소",
+        ],
+        "已移出错题": [
+            .zhHant: "已移出錯題",
+            .en: "Removed from Mistakes",
+            .ja: "間違いから外しました",
+            .ko: "오답에서 제외했습니다",
+        ],
+        "错题复习": [
+            .zhHant: "錯題複習",
+            .en: "Mistake Review",
+            .ja: "間違いの復習",
+            .ko: "오답 복습",
+        ],
+        "复习结果": [
+            .zhHant: "複習結果",
+            .en: "Review Results",
+            .ja: "復習の結果",
+            .ko: "복습 결과",
+        ],
 
         // MARK: 题目卡片
         "question.number": [
@@ -979,11 +1089,12 @@ final class LanguageStore: ObservableObject {
             .ja: "設定へ",
             .ko: "설정으로 이동",
         ],
-        "在题目里选中日文，点工具栏「问AI」，选中的文本会自动填到输入框。": [
-            .zhHant: "在題目裡選中日文，點工具列「問AI」，選中的文本會自動填到輸入框。",
-            .en: "Select Japanese text in a question and tap “Ask AI” in the toolbar — the selected text will be filled into the input box.",
-            .ja: "問題文で日本語を選択し、ツールバーの「AIに質問」をタップすると、選択したテキストが入力欄に自動入力されます。",
-            .ko: "문제에서 일본어를 선택하고 도구 모음의 「AI에게 묻기」를 탭하면 선택한 텍스트가 입력란에 자동으로 입력됩니다.",
+        "askai.hintSheet": [
+            .zhHans: "在题目里选中日文，点工具栏「问AI」，会弹出问答窗口，不用离开当前题目。",
+            .zhHant: "在題目裡選中日文，點工具列「問AI」，會彈出問答視窗，不用離開當前題目。",
+            .en: "Select Japanese text in a question and tap “Ask AI” in the toolbar — an answer sheet pops up without leaving the question.",
+            .ja: "問題文で日本語を選択し、ツールバーの「AIに質問」をタップすると、問題を離れずに質問ウィンドウが開きます。",
+            .ko: "문제에서 일본어를 선택하고 도구 모음의 「AI에게 묻기」를 탭하면 문제를 벗어나지 않고 질문 창이 뜹니다.",
         ],
         "也可以直接在这里输入要问的单词、短语或句子，AI 会按 N2 老师的方式讲解：读音、意思、用法、易混点和例句。": [
             .zhHant: "也可以直接在這裡輸入要問的單字、短語或句子，AI 會按 N2 老師的方式講解：讀音、意思、用法、易混點和例句。",
@@ -1180,11 +1291,11 @@ final class LanguageStore: ObservableObject {
             .ja: "了解",
             .ko: "알겠습니다",
         ],
-        "已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在今日页右上角菜单里导入备份恢复。": [
-            .zhHant: "已臨時用記憶體模式運行：做題記錄與標記不會保存。重裝 App 後，可在今日頁右上角選單裡匯入備份恢復。",
-            .en: "Running temporarily in memory mode: your answers and marks will not be saved. After reinstalling the app, you can restore them by importing a backup from the menu at the top right of the Today page.",
-            .ja: "一時的にメモリモードで実行中です：解答記録とマークは保存されません。アプリを再インストールした後、今日ページ右上のメニューからバックアップを読み込んで復元できます。",
-            .ko: "임시로 메모리 모드로 실행 중입니다. 문제 풀이 기록과 표시가 저장되지 않습니다. 앱을 다시 설치한 후 오늘 페이지 오른쪽 위 메뉴에서 백업을 가져와 복원할 수 있습니다.",
+        "已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在「我的」页导入备份恢复。": [
+            .zhHant: "已臨時用記憶體模式運行：做題記錄與標記不會保存。重裝 App 後，可在「我的」頁匯入備份恢復。",
+            .en: "Running temporarily in memory mode: your answers and marks will not be saved. After reinstalling the app, you can restore them by importing a backup from the Profile page.",
+            .ja: "一時的にメモリモードで実行中です：解答記録とマークは保存されません。アプリを再インストールした後、「マイページ」からバックアップを読み込んで復元できます。",
+            .ko: "임시로 메모리 모드로 실행 중입니다. 문제 풀이 기록과 표시가 저장되지 않습니다. 앱을 다시 설치한 후 「마이페이지」에서 백업을 가져와 복원할 수 있습니다.",
         ],
         "无法连接到 GitHub": [
             .zhHant: "無法連接到 GitHub",
