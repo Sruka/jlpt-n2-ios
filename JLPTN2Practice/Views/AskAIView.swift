@@ -8,6 +8,10 @@
 import SwiftUI
 
 struct AskAIView: View {
+    /// 弹层模式时传关闭回调：显示「关闭」按钮，点后关掉弹层；
+    /// Tab 模式不传（nil），不显示关闭按钮。
+    var onClose: (() -> Void)? = nil
+
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var aiSettings: AISettings
     @EnvironmentObject private var languageStore: LanguageStore
@@ -64,6 +68,14 @@ struct AskAIView: View {
                 inputBar
             }
             .navigationTitle(languageStore.t("问AI"))
+            .toolbar {
+                // 弹层模式：右上角「关闭」，关掉回到原题；Tab 模式不显示。
+                if let onClose {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(languageStore.t("关闭")) { onClose() }
+                    }
+                }
+            }
             .onAppear { consumePrefill() }
             .onChange(of: router.askAIPrefill) { _, _ in consumePrefill() }
         }
@@ -79,6 +91,8 @@ struct AskAIView: View {
                 .font(.subheadline)
             Spacer()
             Button(languageStore.t("去设置")) {
+                // 弹层模式：先关弹层再切到「我的」页，避免弹层盖在设置页上面。
+                onClose?()
                 router.selectedTab = 4
             }
             .font(.subheadline)
@@ -91,7 +105,7 @@ struct AskAIView: View {
 
     private var emptyHint: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(languageStore.t("在题目里选中日文，点工具栏「问AI」，选中的文本会自动填到输入框。"))
+            Text(languageStore.t("askai.hintSheet"))
             Text(languageStore.t("也可以直接在这里输入要问的单词、短语或句子，AI 会按 N2 老师的方式讲解：读音、意思、用法、易混点和例句。"))
             Text(languageStore.t("AI 回答仅供参考，关键结论请以官方解析和词典为准。"))
         }
