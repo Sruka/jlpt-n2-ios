@@ -66,7 +66,7 @@ struct PracticeView: View {
     }
 
     private var unansweredCount: Int {
-        set.questions.count - answeredCount
+        return set.questions.count - answeredCount
     }
 
     private var allAnswered: Bool { answeredCount == set.questions.count }
