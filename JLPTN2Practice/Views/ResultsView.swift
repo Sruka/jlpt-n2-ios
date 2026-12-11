@@ -63,9 +63,10 @@ struct ResultsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showRedo) {
             // 重做错题：把本套的错题拼成一套新的练习，重做时答对即清掉错题。
+            // 用重做模式：这些题都有旧记录，普通模式下选项会被锁定、点不了。
             PracticeView(
                 set: DailySet(setDate: set.setDate, questions: wrongQuestions),
-                path: $path, resultsTitle: title)
+                path: $path, resultsTitle: title, redoMode: true)
         }
     }
 
