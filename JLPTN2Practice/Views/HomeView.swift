@@ -1,36 +1,27 @@
 // HomeView.swift
-// 今日页：今日卡片（日期、题数、类别、进度、开始/继续/查看结果按钮）、
-// 统计条（连续/累计天数、总正确率、各类别正确率）、历史记录（最新在前）。
-// 右上角菜单：导出 / 导入备份（JSON，见 BackupIO）。
+// 今日页：今日卡片（日期、连续天数、题数、类别、进度、开始/继续/查看结果按钮）、
+// 学习统计（默认折叠：连续/累计天数、总正确率、各类别正确率，点类别行可专项练习）、
+// 历史记录（最新在前）。备份入口和题库来源说明在「我的」页。
 
 import SwiftUI
 import SwiftData
-import UniformTypeIdentifiers
 
 enum HomeRoute: Hashable {
     case practice(String)   // setDate
     case results(String)    // setDate
     case history(String)    // setDate
+    case focus(String)      // 类别字母：专项练习该类别
 }
 
 struct HomeView: View {
     @EnvironmentObject private var bankStore: BankStore
     @EnvironmentObject private var papersStore: PastPapersStore
     @EnvironmentObject private var languageStore: LanguageStore
-    @Environment(\.modelContext) private var modelContext
     @Query private var allAnswers: [AnswerRecord]
-    @Query private var allMarks: [MarkRecord]
 
     @Binding var selectedTab: Int
 
     @State private var path = NavigationPath()
-
-    // 备份导出 / 导入
-    @State private var backupDocument: BackupDocument?
-    @State private var showExporter = false
-    @State private var showImporter = false
-    @State private var backupErrorMessage: String?
-    @State private var showBackupAlert = false
 
     // 空题库状态下的就地同步
     @State private var isSyncingBank = false
@@ -79,44 +70,10 @@ struct HomeView: View {
                                                                        : HomeRoute.history(set.setDate))
                         }
                     }
-                    bankSourceFootnote
                 }
                 .padding()
             }
             .navigationTitle(languageStore.t("今日"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(languageStore.t("导出备份")) { exportBackup() }
-                        Button(languageStore.t("导入备份")) { showImporter = true }
-                    } label: {
-                        Label(languageStore.t("备份"), systemImage: "square.and.arrow.down")
-                    }
-                }
-            }
-            .fileExporter(
-                isPresented: $showExporter,
-                document: backupDocument,
-                contentType: .json,
-                defaultFilename: defaultBackupFilename()
-            ) { result in
-                if case .failure(let error) = result {
-                    backupErrorMessage = languageStore.tf("backup.exportFailed", error.localizedDescription)
-                    showBackupAlert = true
-                }
-            }
-            .fileImporter(
-                isPresented: $showImporter,
-                allowedContentTypes: [.json],
-                allowsMultipleSelection: false
-            ) { result in
-                importBackup(result: result)
-            }
-            .alert(languageStore.t("备份"), isPresented: $showBackupAlert) {
-                Button(languageStore.t("好"), role: .cancel) {}
-            } message: {
-                Text(backupErrorMessage ?? languageStore.t("备份失败。"))
-            }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .practice(let date):
@@ -130,6 +87,10 @@ struct HomeView: View {
                 case .history(let date):
                     if let set = bank.sets.first(where: { $0.setDate == date }) {
                         HistoryDetailView(set: set)
+                    }
+                case .focus(let letter):
+                    if let set = focusedSet(for: letter) {
+                        PracticeView(set: set, path: $path, titleOverride: "专项练习")
                     }
                 }
             }
@@ -148,6 +109,15 @@ struct HomeView: View {
             Text(languageStore.displayDateString(from: Date()))
                 .font(.title3)
                 .bold()
+            if stats.streakDays > 0 {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                        .foregroundStyle(.orange)
+                    Text(languageStore.tf("streak.days", stats.streakDays))
+                        .font(.subheadline)
+                        .bold()
+                }
+            }
             if let set = todaySet {
                 let answered = set.questions.filter { byID[$0.id] != nil }.count
                 Text(languageStore.tf("today.count", set.questions.count))
@@ -223,21 +193,27 @@ struct HomeView: View {
             .joined(separator: " · ")
     }
 
-    // MARK: - 统计
+    // MARK: - 统计（默认折叠，只露标题；点开看连续/累计天数、总正确率和各类别）
 
     private var statsBlock: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 0) {
-                statCell(value: "\(stats.streakDays)", label: languageStore.t("连续练习（天）"))
-                Divider().padding(.horizontal, 8)
-                statCell(value: "\(stats.answeredDays)", label: languageStore.t("累计练习（天）"))
-                Divider().padding(.horizontal, 8)
-                statCell(value: "\(Int(stats.accuracy * 100))%", label: languageStore.t("总正确率"))
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 0) {
+                    statCell(value: "\(stats.streakDays)", label: languageStore.t("连续练习（天）"))
+                    Divider().padding(.horizontal, 8)
+                    statCell(value: "\(stats.answeredDays)", label: languageStore.t("累计练习（天）"))
+                    Divider().padding(.horizontal, 8)
+                    statCell(value: "\(Int(stats.accuracy * 100))%", label: languageStore.t("总正确率"))
+                }
+                Divider()
+                ForEach(CategoryInfo.all, id: \.letter) { info in
+                    categoryRow(info)
+                }
             }
-            Divider()
-            ForEach(CategoryInfo.all, id: \.letter) { info in
-                categoryRow(info)
-            }
+            .padding(.top, 12)
+        } label: {
+            Text(languageStore.t("学习统计"))
+                .font(.headline)
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))
@@ -257,28 +233,57 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// 类别行：点一下就开始该类别的专项练习（未做过的题优先，最多 10 道）。
+    /// 没练过的类别显示空状态（不画 0 进度条）。
     private func categoryRow(_ info: CategoryInfo) -> some View {
         let stat = stats.perCategory[info.letter]
         let answered = stat?.answered ?? 0
         let correct = stat?.correct ?? 0
         let accuracy = answered == 0 ? 0 : Double(correct) / Double(answered)
-        return HStack(spacing: 10) {
-            Text(info.letter)
-                .font(.headline)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color(.systemGray5)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(languageStore.categoryName(for: info.letter))
+        return Button {
+            path.append(HomeRoute.focus(info.letter))
+        } label: {
+            HStack(spacing: 10) {
+                Text(info.letter)
+                    .font(.headline)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color(.systemGray5)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(languageStore.categoryName(for: info.letter))
+                        .font(.subheadline)
+                    if answered == 0 {
+                        Text(languageStore.t("尚未练习，点击开始"))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        ProgressView(value: accuracy)
+                            .tint(accuracy >= 0.8 ? .green : accuracy >= 0.5 ? .orange : .red)
+                    }
+                }
+                Spacer()
+                Text(answered == 0 ? languageStore.t("未练") : languageStore.tf("home.categoryAccuracy", Int(accuracy * 100), answered))
                     .font(.subheadline)
-                ProgressView(value: accuracy)
-                    .tint(accuracy >= 0.8 ? .green : accuracy >= 0.5 ? .orange : .red)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
             }
-            Spacer()
-            Text(answered == 0 ? languageStore.t("未练") : languageStore.tf("home.categoryAccuracy", Int(accuracy * 100), answered))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
         }
+        .buttonStyle(.plain)
+    }
+
+    /// 专项练习：该类别未做过的题优先，最多 10 道；不够时用已做过的补齐。
+    /// 题源是每日题库 + 真题合并后的题库。
+    private func focusedSet(for letter: String) -> DailySet? {
+        let merged = QuestionBank.merged([bankStore.bank, papersStore.bank])
+        let ofGroup = merged.questions.filter { $0.group == letter }
+        guard !ofGroup.isEmpty else { return nil }
+        let byID = answersByID
+        let unanswered = ofGroup.filter { byID[$0.id] == nil }
+        let answered = ofGroup.filter { byID[$0.id] != nil }
+        let picked = Array((unanswered + answered).prefix(10))
+        return DailySet(setDate: "focus-\(letter)", questions: picked)
     }
 
     private func shortMonthDay(_ setDate: String) -> String {
@@ -295,46 +300,5 @@ struct HomeView: View {
         let result = await bankStore.refreshFromRemote()
         isSyncingBank = false
         todaySyncMessage = result.message
-    }
-
-    private var bankSourceFootnote: some View {
-        Text(languageStore.tf("home.bankFootnote", bank.sets.count, bank.questions.count, bankStore.source.label))
-            .font(.footnote)
-            .foregroundStyle(.tertiary)
-    }
-
-    // MARK: - 备份导出 / 导入
-
-    private func defaultBackupFilename() -> String {
-        let key = AppConfig.setDateFormatter.string(from: Date())
-        return "JLPT-N2-备份-\(key).json"
-    }
-
-    private func exportBackup() {
-        let file = BackupIO.exportFile(answers: allAnswers, marks: allMarks)
-        backupDocument = BackupDocument(file: file)
-        showExporter = true
-    }
-
-    private func importBackup(result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            backupErrorMessage = languageStore.tf("backup.selectFailed", error.localizedDescription)
-            showBackupAlert = true
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
-                let file = try decoder.decode(BackupFile.self, from: data)
-                try BackupIO.merge(file, into: modelContext)
-            } catch {
-                backupErrorMessage = languageStore.tf("backup.importFailed", error.localizedDescription)
-                showBackupAlert = true
-            }
-        }
     }
 }
