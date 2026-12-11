@@ -20,6 +20,9 @@ struct PracticeView: View {
     var resultsTitle: String = "练习结果"
     /// 标题覆盖：专项练习 / 错题复习等合成套卷用（setDate 不是日期时用它显示标题）。
     var titleOverride: String? = nil
+    /// 重做模式：本轮作答不沿用旧记录（选项不锁定），答完覆盖旧记录。
+    /// 用于错题复习、专项练习（已答题补齐的部分）、结果页重做错题。
+    var redoMode: Bool = false
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var languageStore: LanguageStore
@@ -32,6 +35,11 @@ struct PracticeView: View {
     @State private var showQuestionGrid = false
     @State private var showReadingSettings = false
     @State private var showSelectHint = false
+    /// 本轮已作答的题（重做模式下用它判断该题是否已答，不用全局记录）。
+    @State private var sessionAnsweredIDs: Set<String> = []
+    /// 是否已做过首次进入的跳题（onAppear 每次都会触发，只跳第一次，
+    /// 切 Tab 回来、从结果页返回时不再重置浏览位置）。
+    @State private var didInitialJump = false
 
     /// 选词提示只给一次（存在 UserDefaults）。
     private static let selectHintKey = "practice.selectHintShown"
@@ -41,7 +49,19 @@ struct PracticeView: View {
                    uniquingKeysWith: { first, _ in first })
     }
 
+    /// 本轮有效的答案：重做模式下，只认本轮答过的题（没答过的传 nil，
+    /// 选项可点）；普通模式直接用全局记录。
+    private func effectiveAnswer(for question: Question) -> AnswerRecord? {
+        if redoMode {
+            return sessionAnsweredIDs.contains(question.id) ? answersByID[question.id] : nil
+        }
+        return answersByID[question.id]
+    }
+
     private var answeredCount: Int {
+        if redoMode {
+            return set.questions.filter { sessionAnsweredIDs.contains($0.id) }.count
+        }
         return set.questions.filter { answersByID[$0.id] != nil }.count
     }
 
@@ -52,7 +72,20 @@ struct PracticeView: View {
     private var allAnswered: Bool { answeredCount == set.questions.count }
 
     private var firstUnansweredIndex: Int {
+        if redoMode {
+            return set.questions.firstIndex { !sessionAnsweredIDs.contains($0.id) } ?? 0
+        }
         return set.questions.firstIndex { answersByID[$0.id] == nil } ?? 0
+    }
+
+    /// 作答：保存答案（覆盖旧记录）；重做模式下记入本轮已答。
+    /// saveAnswer 是同步保存，@Query 随即刷新，所以本轮答案不会读到旧记录。
+    private func handleAnswer(question: Question, selected: Int) {
+        PracticeData.saveAnswer(
+            context: modelContext, question: question, selectedIndex: selected)
+        if redoMode {
+            sessionAnsweredIDs.insert(question.id)
+        }
     }
 
     private var currentQuestion: Question? {
@@ -76,8 +109,12 @@ struct PracticeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { bottomNav }
         .onAppear {
-            // 直接跳到第一道未答题；首次进入时弹一次选词提示。
-            currentIndex = firstUnansweredIndex
+            // 只在首次进入该套卷时跳到第一道未答题；切 Tab 回来、
+            // 从结果页返回时不再重置，保留浏览位置。
+            if !didInitialJump {
+                didInitialJump = true
+                currentIndex = firstUnansweredIndex
+            }
             if !UserDefaults.standard.bool(forKey: Self.selectHintKey) {
                 UserDefaults.standard.set(true, forKey: Self.selectHintKey)
                 showSelectHint = true
@@ -119,12 +156,10 @@ struct PracticeView: View {
                     question: question,
                     index: currentIndex + 1,
                     total: set.questions.count,
-                    answer: answersByID[question.id],
+                    answer: effectiveAnswer(for: question),
                     allMarks: allMarks,
                     onAnswer: { selected in
-                        PracticeData.saveAnswer(
-                            context: modelContext, question: question,
-                            selectedIndex: selected)
+                        handleAnswer(question: question, selected: selected)
                     }
                 )
                 .simultaneousGesture(swipeGesture)
@@ -134,13 +169,11 @@ struct PracticeView: View {
                         question: question,
                         index: currentIndex + 1,
                         total: set.questions.count,
-                        answer: answersByID[question.id],
+                        answer: effectiveAnswer(for: question),
                         allMarks: allMarks,
                         interactive: true,
                         onAnswer: { selected in
-                            PracticeData.saveAnswer(
-                                context: modelContext, question: question,
-                                selectedIndex: selected)
+                            handleAnswer(question: question, selected: selected)
                         }
                     )
                     .padding(.horizontal)
@@ -154,13 +187,20 @@ struct PracticeView: View {
     }
 
     /// 左右滑动切题：横向为主（幅度 >100 且横向大于竖向 1.5 倍）才切题，
-    /// 竖向滚动和选词拖拽不受影响。
+    /// 竖向滚动不受影响。
+    /// 另外加一道速度门槛：只有快速滑动才切题。用预测终点与实际终点的
+    /// 差值估算松手速度——双击拖拽选词是慢速拖动，松手时速度接近 0，
+    /// 预测终点≈实际终点；快速滑动切题时松手速度大，预测终点会远超
+    /// 实际终点。没有这道门槛时，长文章行上的选词拖拽很容易超过 100pt
+    /// 而误切题、丢选区。
     private var swipeGesture: some Gesture {
         DragGesture(minimumDistance: 30)
             .onEnded { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
                 guard abs(dx) > 100, abs(dx) > abs(dy) * 1.5 else { return }
+                let overshoot = abs(value.predictedEndTranslation.width - dx)
+                guard overshoot > 100 else { return }
                 if dx < 0 {
                     if currentIndex < set.questions.count - 1 { currentIndex += 1 }
                 } else {
@@ -174,7 +214,9 @@ struct PracticeView: View {
     private var progressHeader: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("\(answeredCount)/\(set.questions.count)")
+                // 顶栏只显示「已答 x/y + 进度条」：“已答”前缀用来和卡片里
+                // 的“第 X 题 / 共 Y 题”（当前题号）区分开。
+                Text("\(languageStore.t("已答")) \(answeredCount)/\(set.questions.count)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -238,7 +280,7 @@ struct PracticeView: View {
                     Text(languageStore.t("行距"))
                 }
             }
-            .navigationTitle(languageStore.t("字号"))
+            .navigationTitle(languageStore.t("字号与行距"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -372,7 +414,8 @@ struct PracticeView: View {
     }
 
     private func questionStatus(_ question: Question) -> QuestionStatus {
-        guard let answer = answersByID[question.id] else { return .unanswered }
+        // 重做模式下按本轮作答算：本轮没答过的显示“未答”，不沿用旧记录。
+        guard let answer = effectiveAnswer(for: question) else { return .unanswered }
         return answer.isCorrect ? .correct : .wrong
     }
 
@@ -402,10 +445,13 @@ struct PracticeView: View {
                 if !allAnswered {
                     // 最后一题还没答完：不灰着，直接显示还剩几题，
                     // 点了跳到第一道未答题。
+                    // 仅剩当前这道未答时（已在该题上），点按不会移动，
+                    // 此时禁用，避免看起来像坏了。
                     Button(languageStore.tf("remaining.unanswered", unansweredCount)) {
                         currentIndex = firstUnansweredIndex
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(firstUnansweredIndex == currentIndex)
                 }
             } else {
                 Button {
@@ -466,6 +512,8 @@ private struct LongPassageLayout: View {
         GeometryReader { proxy in
             let maxHeight = proxy.size.height * 0.72
             let minHeight: CGFloat = min(220, maxHeight)
+            // 面板是否展开（吸附后只会是收起/展开两档，取中点判断）。
+            let isExpanded = panelHeight > (minHeight + maxHeight) / 2
             ZStack(alignment: .bottom) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -481,8 +529,9 @@ private struct LongPassageLayout: View {
                     }
                     .padding(.horizontal)
                     .padding(.top, 12)
-                    // 底部留出面板收起时的高度，避免文章结尾被面板盖住。
-                    .padding(.bottom, minHeight + 16)
+                    // 底部留白跟随面板高度：面板展开时文章末尾也能滑到，
+                    // 不用先收起面板。
+                    .padding(.bottom, panelHeight + 16)
                 }
                 // 底部答题面板
                 VStack(spacing: 0) {
@@ -492,7 +541,7 @@ private struct LongPassageLayout: View {
                             .fill(Color.secondary.opacity(0.5))
                             .frame(width: 40, height: 5)
                         HStack {
-                            Text(languageStore.t("上拉答题"))
+                            Text(languageStore.t(isExpanded ? "下拉收起" : "上拉答题"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -506,6 +555,15 @@ private struct LongPassageLayout: View {
                     .padding(.bottom, 4)
                     .contentShape(Rectangle())
                     .gesture(panelDragGesture(maxHeight: maxHeight, minHeight: minHeight))
+                    // VoiceOver 用户无法拖拽：手柄可点按切换展开/收起。
+                    .accessibilityLabel(languageStore.t("答题面板"))
+                    .accessibilityHint(languageStore.t("点按可展开或收起答题面板"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            panelHeight = isExpanded ? minHeight : maxHeight
+                        }
+                    }
                     ScrollView {
                         QuestionAnswerContent(
                             question: question,
@@ -529,9 +587,11 @@ private struct LongPassageLayout: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .shadow(color: .black.opacity(0.12), radius: 8, y: -2)
             }
-        }
-        .onChange(of: question.id) { _, _ in
-            panelHeight = 220
+            .onChange(of: question.id) { _, _ in
+                // 换题时面板回到收起高度；收起高度已按 72% 上限夹过，
+                // 横屏/小屏上不会超高。
+                panelHeight = minHeight
+            }
         }
         .questionSheet($activeSheet)
     }
