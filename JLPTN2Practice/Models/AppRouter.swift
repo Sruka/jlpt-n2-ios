@@ -11,11 +11,7 @@ final class AppRouter: ObservableObject {
     /// 0 今日、1 错题、2 真题、3 问AI、4 我的。
     @Published var selectedTab = 0
     /// 问AI页输入框的预填文本；AskAIView 消费后清掉，避免重复填入。
+    /// 工具栏「问AI」现在打开底部弹层（QuestionCardView 的 QuestionSheet），
+    /// 预填文本也是通过这里传过去；Tab 本身只做直接提问的入口。
     @Published var askAIPrefill: String?
-
-    /// 从选词工具栏跳到问AI页，输入框预填选中的文本。
-    func askAI(with text: String) {
-        askAIPrefill = text
-        selectedTab = 3
-    }
 }
