@@ -283,7 +283,7 @@ struct QuestionAnswerContent: View {
                     .background(Circle().fill(numberBackground(isAnswered: isAnswered, isCorrectOption: isCorrectOption, isSelected: isSelected)))
                     .foregroundStyle(numberForeground(isAnswered: isAnswered, isCorrectOption: isCorrectOption, isSelected: isSelected))
                 Text(text)
-                    .font(.japaneseBody)
+                    .font(.japaneseBody(scaledBy: readingSettings.fontScale))
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(.primary)
                 Spacer()
