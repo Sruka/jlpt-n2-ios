@@ -1,7 +1,8 @@
 // ContentView.swift
 // 根视图：TabView（今日 / 错题 / 真题 / 问AI / 我的）。历史记录在今日页内。
-// selectedTab 由 HomeView 的“去复习错题”按钮和题目卡片的“问AI”按钮共用，
-// 放在 AppRouter 里（EnvironmentObject），子视图都能切 Tab。
+// selectedTab 由 HomeView 的“去复习错题”按钮共用，放在 AppRouter 里
+// （EnvironmentObject），子视图都能切 Tab；题目卡片的「问AI」
+// 不再切 Tab，改开底部弹层（见 QuestionCardView）。
 // 「错题」Tab 有错题数角标（每日练习 + 真题都算），有错题时才显示。
 
 import SwiftUI
