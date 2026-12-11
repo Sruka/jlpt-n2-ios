@@ -745,11 +745,41 @@ final class LanguageStore: ObservableObject {
             .ja: "行間",
             .ko: "줄 간격",
         ],
+        "字号与行距": [
+            .zhHant: "字號與行距",
+            .en: "Font Size & Line Spacing",
+            .ja: "文字サイズと行間",
+            .ko: "글자 크기 및 줄 간격",
+        ],
         "上拉答题": [
             .zhHant: "上拉答題",
             .en: "Swipe up to answer",
             .ja: "上にスワイプして回答",
             .ko: "위로 밀어 문제 풀기",
+        ],
+        "下拉收起": [
+            .zhHant: "下拉收起",
+            .en: "Swipe down to collapse",
+            .ja: "下にスワイプして閉じる",
+            .ko: "아래로 밀어 접기",
+        ],
+        "答题面板": [
+            .zhHant: "答題面板",
+            .en: "Answer panel",
+            .ja: "回答パネル",
+            .ko: "답안 패널",
+        ],
+        "点按可展开或收起答题面板": [
+            .zhHant: "點按可展開或收起答題面板",
+            .en: "Tap to expand or collapse the answer panel",
+            .ja: "タップして回答パネルを展開または折りたたむ",
+            .ko: "탭하여 답안 패널을 펼치거나 접을 수 있습니다",
+        ],
+        "已答": [
+            .zhHant: "已答",
+            .en: "Answered",
+            .ja: "回答済み",
+            .ko: "답변 완료",
         ],
         "practice.selectHint": [
             .zhHans: "双击选中日文单词，可以高亮、划线或查词。",
@@ -949,6 +979,18 @@ final class LanguageStore: ObservableObject {
             .en: "Questions you answer incorrectly will appear here for easy review.",
             .ja: "間違えた問題はここに表示され、いつでも復習できます。",
             .ko: "틀린 문제는 여기에 표시되어 언제든 복습할 수 있습니다.",
+        ],
+        "当前筛选下暂无错题": [
+            .zhHant: "目前篩選下暫無錯題",
+            .en: "No Mistakes Match This Filter",
+            .ja: "このフィルターに合う間違いはありません",
+            .ko: "이 필터에 맞는 오답이 없습니다",
+        ],
+        "换个类别或来源试试。": [
+            .zhHant: "換個類別或來源試試。",
+            .en: "Try a different category or source.",
+            .ja: "別の分野や出題元を試してください。",
+            .ko: "다른 분야나 출처를 시도해 보세요.",
         ],
         "暂无以往错题": [
             .zhHant: "暫無以往錯題",
