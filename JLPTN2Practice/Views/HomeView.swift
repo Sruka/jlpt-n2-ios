@@ -56,9 +56,9 @@ struct HomeView: View {
                     // answersByID 在 body 里取一次，再传给各区块，避免每行都重建字典。
                     let byID = answersByID
                     todayCard(byID: byID)
-                    if stats.totalAnswered > 0 {
-                        statsBlock
-                    }
+                    // 统计块一直显示：答题数为 0 时各分类行显示“尚未练习”空状态，
+                    // 新用户也能点分类行进专项练习；默认折叠，不挡日历。
+                    statsBlock
                     MonthCalendarView(
                         sets: bank.sets,
                         answersByID: byID
@@ -90,7 +90,9 @@ struct HomeView: View {
                     }
                 case .focus(let letter):
                     if let set = focusedSet(for: letter) {
-                        PracticeView(set: set, path: $path, titleOverride: "专项练习")
+                        // 专项练习用重做模式：未答题正常做，已答题补齐的部分
+                        // 也能重做（不锁定），答完覆盖旧记录。
+                        PracticeView(set: set, path: $path, titleOverride: "专项练习", redoMode: true)
                     }
                 }
             }
