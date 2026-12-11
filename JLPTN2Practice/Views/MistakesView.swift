@@ -90,7 +90,16 @@ struct MistakesView: View {
                             .padding(.top, 12)
                             .disabled(filteredQuestions.isEmpty)
                         filterBar
-                        List(filteredQuestions, id: \.question.id) { item in
+                        if filteredQuestions.isEmpty {
+                            // 当前筛选下没有错题：给空状态说明，而不是只留一个
+                            // 被禁用的按钮和空白列表（灰着没解释）。
+                            ContentUnavailableView(
+                                languageStore.t("当前筛选下暂无错题"),
+                                systemImage: "line.3.horizontal.decrease.circle",
+                                description: Text(languageStore.t("换个类别或来源试试。")))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            List(filteredQuestions, id: \.question.id) { item in
                             NavigationLink {
                                 let pos = position(of: item.question)
                                 MistakeDetailView(
@@ -121,6 +130,7 @@ struct MistakesView: View {
                                 }
                             }
                         }
+                        }
                     }
                     .overlay(alignment: .bottom) { undoBanner }
                 }
@@ -128,7 +138,9 @@ struct MistakesView: View {
             .navigationTitle(languageStore.t("错题"))
             .navigationDestination(isPresented: $showReview) {
                 if let set = reviewSet {
-                    PracticeView(set: set, path: $path, resultsTitle: "复习结果", titleOverride: "错题复习")
+                    // 错题复习用重做模式：复习套卷全是答错过的题，普通模式下
+                    // 选项会被旧记录锁定、点不了；重做模式本轮可答，答完覆盖旧记录。
+                    PracticeView(set: set, path: $path, resultsTitle: "复习结果", titleOverride: "错题复习", redoMode: true)
                 }
             }
         }
