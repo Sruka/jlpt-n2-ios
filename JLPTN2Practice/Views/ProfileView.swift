@@ -2,11 +2,15 @@
 // 我的页：账号登入后期再做，目前先放版本信息、手动同步题库与 AI 解析设置。
 // 手动同步：一次点按同时同步每日题库和真题（不受 6 小时自动刷新节流限制），
 // 并分别显示本次同步的结果。
+// 备份入口（导出 / 导入 JSON，见 BackupIO）原来在今日页右上角，现移到这里，
+// 和题库来源说明放在一起。
 // AI 解析：用户自己填 OpenAI 兼容的 API、模型和密钥，
 // 密钥存在钥匙串（Keychain），API 地址和模型存在 UserDefaults；
 // 配好后在题目里选词点工具栏「问AI」即可提问。
 
 import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @EnvironmentObject private var bankStore: BankStore
@@ -15,8 +19,18 @@ struct ProfileView: View {
     @EnvironmentObject private var archive: MistakeArchive
     @EnvironmentObject private var languageStore: LanguageStore
     @EnvironmentObject private var dictionarySettings: DictionarySettings
+    @Environment(\.modelContext) private var modelContext
+    @Query private var allAnswers: [AnswerRecord]
+    @Query private var allMarks: [MarkRecord]
     @State private var isSyncing = false
     @State private var syncMessage: String?
+
+    // 备份导出 / 导入（从今日页移过来）
+    @State private var backupDocument: BackupDocument?
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var backupErrorMessage: String?
+    @State private var showBackupAlert = false
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-"
@@ -135,6 +149,13 @@ struct ProfileView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                Section(languageStore.t("备份")) {
+                    Button(languageStore.t("导出备份")) { exportBackup() }
+                    Button(languageStore.t("导入备份")) { showImporter = true }
+                    Text(languageStore.t("备份包含答题记录和标记，换手机或重装后导入可以恢复。"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Section(languageStore.t("关于")) {
                     HStack {
                         Text(languageStore.t("版本"))
@@ -151,6 +172,29 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle(languageStore.t("我的"))
+            .fileExporter(
+                isPresented: $showExporter,
+                document: backupDocument,
+                contentType: .json,
+                defaultFilename: defaultBackupFilename()
+            ) { result in
+                if case .failure(let error) = result {
+                    backupErrorMessage = languageStore.tf("backup.exportFailed", error.localizedDescription)
+                    showBackupAlert = true
+                }
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                importBackup(result: result)
+            }
+            .alert(languageStore.t("备份"), isPresented: $showBackupAlert) {
+                Button(languageStore.t("好"), role: .cancel) {}
+            } message: {
+                Text(backupErrorMessage ?? languageStore.t("备份失败。"))
+            }
         }
     }
 
@@ -162,5 +206,40 @@ struct ProfileView: View {
         let (dailyResult, papersResult) = await (daily, papers)
         isSyncing = false
         syncMessage = languageStore.tf("profile.syncResult", dailyResult.message, papersResult.message)
+    }
+
+    // MARK: - 备份导出 / 导入（从今日页移过来）
+
+    private func defaultBackupFilename() -> String {
+        let key = AppConfig.setDateFormatter.string(from: Date())
+        return "JLPT-N2-备份-\(key).json"
+    }
+
+    private func exportBackup() {
+        let file = BackupIO.exportFile(answers: allAnswers, marks: allMarks)
+        backupDocument = BackupDocument(file: file)
+        showExporter = true
+    }
+
+    private func importBackup(result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            backupErrorMessage = languageStore.tf("backup.selectFailed", error.localizedDescription)
+            showBackupAlert = true
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                let file = try decoder.decode(BackupFile.self, from: data)
+                try BackupIO.merge(file, into: modelContext)
+            } catch {
+                backupErrorMessage = languageStore.tf("backup.importFailed", error.localizedDescription)
+                showBackupAlert = true
+            }
+        }
     }
 }
