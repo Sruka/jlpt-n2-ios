@@ -134,6 +134,12 @@ extension Font {
     static var japaneseBody: Font {
         .custom("KleeOne-Regular", size: 17, relativeTo: .body)
     }
+
+    /// 日文教科书体（按字号缩放）：选项字号跟随阅读设置里的字号缩放，
+    /// 与 .japaneseBody 同基准（17pt）。
+    static func japaneseBody(scaledBy scale: Double) -> Font {
+        .custom("KleeOne-Regular", size: 17 * scale, relativeTo: .body)
+    }
 }
 
 extension UIColor {
