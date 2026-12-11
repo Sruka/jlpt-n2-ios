@@ -39,6 +39,7 @@
 		71128DBDCA7C7B231E1DB6B7 /* Views/ArchivedMistakesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EE8605DBD6F1A3416C2FDA2 /* Views/ArchivedMistakesView.swift */; };
 		CE9F40CCF62E84C905680B2F /* Models/LanguageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38BDB682B6D8DDF085F96357 /* Models/LanguageStore.swift */; };
 		785A9AAD306DE58E17576618 /* Models/DictionarySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37942A5C6784D3859C979049 /* Models/DictionarySettings.swift */; };
+		329DB3C03C9140ACB786DC4F /* Models/ReadingSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 281A12D27CE14FE9B657836C /* Models/ReadingSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -77,6 +78,7 @@
 		3EE8605DBD6F1A3416C2FDA2 /* Views/ArchivedMistakesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchivedMistakesView.swift; sourceTree = "<group>"; };
 		38BDB682B6D8DDF085F96357 /* Models/LanguageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageStore.swift; sourceTree = "<group>"; };
 		37942A5C6784D3859C979049 /* Models/DictionarySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionarySettings.swift; sourceTree = "<group>"; };
+		281A12D27CE14FE9B657836C /* Models/ReadingSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -114,6 +116,7 @@
 				92F9704DC82BA73577293D3F /* MistakeArchive.swift */,
 				38BDB682B6D8DDF085F96357 /* LanguageStore.swift */,
 				37942A5C6784D3859C979049 /* DictionarySettings.swift */,
+				281A12D27CE14FE9B657836C /* ReadingSettings.swift */,
 		); path = Models; sourceTree = "<group>"; };
 		29AC9F3F890EAF73DB9E7C81 /* Views */ = {isa = PBXGroup; children = (
 				34C09B423145914951523764 /* ContentView.swift */,
@@ -209,6 +212,7 @@
 				71128DBDCA7C7B231E1DB6B7 /* Views/ArchivedMistakesView.swift in Sources */,
 				CE9F40CCF62E84C905680B2F /* Models/LanguageStore.swift in Sources */,
 				785A9AAD306DE58E17576618 /* Models/DictionarySettings.swift in Sources */,
+				329DB3C03C9140ACB786DC4F /* Models/ReadingSettings.swift in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4E03BBD045380CE0EFB53C88 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				E75710F0CFA45854D4D79D1F /* JLPTN2PracticeTests.swift in Sources */,
@@ -339,7 +343,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -349,7 +353,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.4;
+				MARKETING_VERSION = 1.4.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -370,7 +374,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = JLPTN2Practice/Info.plist;
@@ -380,7 +384,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4.4;
+				MARKETING_VERSION = 1.4.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -397,12 +401,12 @@
 		084DE794E39FD332B363B64B /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.4;
+				MARKETING_VERSION = 1.4.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -414,12 +418,12 @@
 		FD35F61BA723AC6A91A5FC53 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = JLPTN2PracticeTests;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.4.4;
+				MARKETING_VERSION = 1.4.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.runatsu.jlpt-n2-practice.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
