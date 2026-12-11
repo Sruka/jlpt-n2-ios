@@ -19,6 +19,7 @@ struct JLPTN2PracticeApp: App {
     @StateObject private var archive = MistakeArchive()
     @StateObject private var languageStore = LanguageStore()
     @StateObject private var dictionarySettings = DictionarySettings()
+    @StateObject private var readingSettings = ReadingSettings()
     @Environment(\.scenePhase) private var scenePhase
 
     private let container: ModelContainer
@@ -53,6 +54,7 @@ struct JLPTN2PracticeApp: App {
                 .environmentObject(archive)
                 .environmentObject(languageStore)
                 .environmentObject(dictionarySettings)
+                .environmentObject(readingSettings)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         Task {
@@ -69,7 +71,7 @@ struct JLPTN2PracticeApp: App {
                 .alert(languageStore.t("本机数据库打不开"), isPresented: $showContainerFallbackAlert) {
                     Button(languageStore.t("知道了"), role: .cancel) {}
                 } message: {
-                    Text(languageStore.t("已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在今日页右上角菜单里导入备份恢复。"))
+                    Text(languageStore.t("已临时用内存模式运行：做题记录与标记不会保存。重装 App 后，可在「我的」页导入备份恢复。"))
                 }
                 .alert(languageStore.t("无法连接到 GitHub"), isPresented: $showGitHubUnreachableAlert) {
                     Button(languageStore.t("知道了"), role: .cancel) {}
