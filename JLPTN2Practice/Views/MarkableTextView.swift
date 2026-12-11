@@ -26,6 +26,8 @@ struct MarkableTextView: UIViewRepresentable {
     /// 是否允许高亮/划线（练习模式 true；回顾模式 false，只允许选词查 Moji）。
     /// 选词本身始终可用，不受这个开关影响。
     var allowMarking: Bool = true
+    /// 额外行距（pt，阅读设置里调；默认 0 不加）。
+    var lineSpacing: CGFloat = 0
     var onMarksChanged: (([TextMark]) -> Void)?
     /// 点工具栏「Moji辞書」时回调选中的词（上层弹出查词卡片）；
     /// 为 nil 时直接走原来的跳转逻辑（打开 Moji App/网页）。
@@ -55,7 +57,7 @@ struct MarkableTextView: UIViewRepresentable {
         uiView.onMarksChanged = onMarksChanged
         uiView.onMojiLookup = onMojiLookup
         uiView.onAskAI = onAskAI
-        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking, textColor: textColor, keyHighlightText: keyHighlightText)
+        uiView.apply(text: text, font: font, marks: marks, allowMarking: allowMarking, textColor: textColor, keyHighlightText: keyHighlightText, lineSpacing: lineSpacing)
     }
 
     /// 关键：UITextView（isScrollEnabled = false）默认按内容固有尺寸上报宽度，
@@ -204,6 +206,8 @@ final class MarkableTextViewInternal: UITextView {
     private var currentTextColor: UIColor = .label
     /// 关键句高亮文本（显示解析时用），见 MarkableTextView.keyHighlightText。
     private var currentKeyHighlightText: String?
+    /// 额外行距（pt）。
+    private var currentLineSpacing: CGFloat = 0
     private var lastSignature = ""
 
     private var toolbarView: UIView?
@@ -254,7 +258,7 @@ final class MarkableTextViewInternal: UITextView {
 
     // MARK: 内容应用
 
-    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool, textColor: UIColor = .label, keyHighlightText: String? = nil) {
+    func apply(text: String, font: UIFont, marks: [TextMark], allowMarking: Bool, textColor: UIColor = .label, keyHighlightText: String? = nil, lineSpacing: CGFloat = 0) {
         self.allowMarking = allowMarking
         // 选词始终可用（回顾模式也能选词查 Moji），只看 allowMarking 决定
         // 工具栏里有没有高亮/划线。
@@ -266,6 +270,7 @@ final class MarkableTextViewInternal: UITextView {
             String(format: "%.1f", font.pointSize),
             String(textColor.hashValue),
             keyHighlightText ?? "",
+            String(format: "%.1f", lineSpacing),
             allowMarking ? "mark" : "lookup",
         ].joined(separator: "|")
         guard signature != lastSignature else { return }
@@ -274,6 +279,7 @@ final class MarkableTextViewInternal: UITextView {
         currentFont = font
         currentTextColor = textColor
         currentKeyHighlightText = keyHighlightText
+        currentLineSpacing = lineSpacing
         currentMarks = marks
         applyCurrentAttributes()
     }
@@ -292,10 +298,15 @@ final class MarkableTextViewInternal: UITextView {
     }
 
     private func buildAttributedString() -> NSAttributedString {
-        let base: [NSAttributedString.Key: Any] = [
+        var base: [NSAttributedString.Key: Any] = [
             .font: currentFont,
             .foregroundColor: currentTextColor,
         ]
+        if currentLineSpacing > 0 {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = currentLineSpacing
+            base[.paragraphStyle] = paragraph
+        }
         let result = NSMutableAttributedString(string: currentText, attributes: base)
         let nsLength = (currentText as NSString).length
         // 关键句高亮（解析显示时）：先画淡蓝底，再画用户标记，
